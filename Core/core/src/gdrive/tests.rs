@@ -13,7 +13,7 @@ use crate::{
     EmailGeneratorSettings, FieldKind, IdentityData, Item, ItemKind, KdfParams, Passkey,
 };
 
-/// The canary scanner and canary vaults, shared with `tests/no_plaintext.rs`.
+/// The canary scanner and canary vaults, shared with `tests/it/no_plaintext.rs`.
 #[path = "../../tests/common/leak.rs"]
 mod leak;
 

@@ -76,6 +76,10 @@ pub struct ItemSummary {
     /// How the website entries match pages ([`Item::url_rules`]).
     #[cfg_attr(feature = "uniffi", uniffi(default = []))]
     pub url_rules: Vec<UrlRule>,
+    /// A quarantined copy ([`crate::Vault::is_quarantined`]): listed and found by a search, but
+    /// never matched to a page, an app or a passkey's site, nor suggested.
+    #[cfg_attr(feature = "uniffi", uniffi(default = false))]
+    pub quarantined: bool,
 }
 
 /// What lists show of a card: the brand, the last four digits and the expiry.
@@ -165,6 +169,8 @@ impl ItemSummary {
             }),
             has_fields: item.fields.iter().any(|f| !crate::is_ai_access_field(f)),
             trashed_at: item.trashed_at,
+            // Set by `Vault::summaries`, which knows the record's version.
+            quarantined: false,
         }
     }
 
@@ -311,7 +317,7 @@ fn logins_where(
 ) -> Vec<ItemSummary> {
     let mut found: Vec<(MatchQuality, ItemSummary)> = index
         .into_iter()
-        .filter(|i| i.kind == ItemKind::Login)
+        .filter(|i| i.kind == ItemKind::Login && !i.quarantined)
         .filter_map(|i| {
             let q = score(&i);
             (q > MatchQuality::None).then_some((q, i))
@@ -341,7 +347,7 @@ pub fn summaries_for_url_in<'a>(
     };
     let mut found: Vec<(MatchQuality, &ItemSummary)> = index
         .into_iter()
-        .filter(|i| i.kind == ItemKind::Login)
+        .filter(|i| i.kind == ItemKind::Login && !i.quarantined)
         .filter_map(|i| {
             let q = url_suggestion_tier(&i.urls, &i.url_rules, &page);
             (q > MatchQuality::None).then_some((q, i))
@@ -388,9 +394,10 @@ pub fn summaries_with_passkeys(index: Vec<ItemSummary>, rp_id: String) -> Vec<It
     let mut found: Vec<ItemSummary> = index
         .into_iter()
         .filter(|i| {
-            i.passkeys
-                .iter()
-                .any(|p| p.rp_id.eq_ignore_ascii_case(&rp_id))
+            !i.quarantined
+                && i.passkeys
+                    .iter()
+                    .any(|p| p.rp_id.eq_ignore_ascii_case(&rp_id))
         })
         .collect();
     found.sort_by(|a, b| {
@@ -401,16 +408,20 @@ pub fn summaries_with_passkeys(index: Vec<ItemSummary>, rp_id: String) -> Vec<It
     found
 }
 
-/// `index` in suggestion order: favorites first, then most used, then title.
+/// `index` in suggestion order: favorites first, then most used, then title. Quarantined
+/// copies are left out.
 #[cfg_attr(feature = "uniffi", uniffi::export)]
 pub fn summaries_suggested(mut index: Vec<ItemSummary>) -> Vec<ItemSummary> {
+    index.retain(|i| !i.quarantined);
     index.sort_by(suggested_order);
     index
 }
 
-/// `index` for a "Most used" view: by [`ItemSummary::rank`] (higher first), then title; never-used last.
+/// `index` for a "Most used" view: by [`ItemSummary::rank`] (higher first), then title; never-used
+/// last. Quarantined copies are left out.
 #[cfg_attr(feature = "uniffi", uniffi::export)]
 pub fn summaries_most_used(mut index: Vec<ItemSummary>) -> Vec<ItemSummary> {
+    index.retain(|i| !i.quarantined);
     index.sort_by(|a, b| {
         b.rank
             .cmp(&a.rank)

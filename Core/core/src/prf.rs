@@ -161,14 +161,17 @@ pub(crate) fn pkcs8_prf_secret(pkcs8: &[u8]) -> Option<[u8; PRF_LEN]> {
 
 /// The PRF secret is immutable once made: a passkey in `after` whose match in `before` has a PRF
 /// secret gets `before`'s private key back whenever its own differs. No client changes a
-/// passkey's key, so this only undoes a bug or a forged copy. Returns whether anything changed.
+/// passkey's key, so this only undoes a bug or a forged copy. A match is the same credential
+/// for the same RP and user: a key is never handed to a passkey that names another site or
+/// account under a known credential id. Returns whether anything changed.
 pub(crate) fn keep_prf_secrets(before: &[Passkey], after: &mut [Passkey]) -> bool {
     let mut restored = false;
     for pk in after.iter_mut() {
-        let Some(old) = before
-            .iter()
-            .find(|old| old.credential_id == pk.credential_id)
-        else {
+        let Some(old) = before.iter().find(|old| {
+            old.credential_id == pk.credential_id
+                && old.rp_id.eq_ignore_ascii_case(&pk.rp_id)
+                && old.user_handle == pk.user_handle
+        }) else {
             continue;
         };
         if old.private_key_pkcs8 != pk.private_key_pkcs8

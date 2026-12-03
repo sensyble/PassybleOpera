@@ -174,11 +174,12 @@ impl Agent {
         if !vault_ref.can_edit {
             return Err(read_only());
         }
-        let incoming = source.items();
+        // Quarantined copies stay where they are (`Vault::is_quarantined`).
+        let incoming = source.usable_items();
         if incoming.len() > MAX_ITEMS {
             return Err(invalid("Too many items to move at once"));
         }
-        let mut existing = vault.items();
+        let mut existing = vault.usable_items();
         let (mut added, mut skipped) = (0usize, 0usize);
         let mut failed: Vec<Value> = Vec::new();
         let mut failures = 0usize;

@@ -1308,11 +1308,14 @@ fn a_manager_can_leave_and_the_next_manager_replaces_the_key() {
     assert_eq!(info.key_epoch, before + 2);
     assert_eq!(info.signer_fingerprint, Some(carol.fingerprint()));
     assert_ne!(carol_v.export_vault_key(), left_key);
-    // Bob follows Carol's list; the item written with Alice's key is still there.
+    // Bob saves an item with Alice's key. Carol takes nothing from a copy on that key (Alice has
+    // it too); once Bob follows Carol's list, his device re-encrypts the item and it comes in.
     bob.upsert(login("Printer", "printer-pass")).unwrap();
     carol_v.merge_remote(bytes(&bob)).unwrap();
+    assert_eq!(titles(&carol_v), ["Router"]);
     bob.merge_remote(bytes(&carol_v)).unwrap();
     assert_eq!(bob.export_vault_key(), carol_v.export_vault_key());
+    carol_v.merge_remote(bytes(&bob)).unwrap();
     assert_eq!(titles(&carol_v), ["Printer", "Router"]);
     // A merge (not just an open) also rotates after a leave.
     let (_t2, carol2, alice2, carol2_v) = two_managers();
@@ -1674,4 +1677,41 @@ fn a_first_open_shows_whether_the_signer_is_verified() {
         })
     );
     assert_eq!(bob_home.shared_signer_status(&bob_home), None);
+}
+
+/// Bob (editor) is removed, so the key is replaced. With his stale copy, still on the old key, he
+/// adds a website to "Router", deletes "Alarm" and adds an item, and copies the current, genuine
+/// members list (cleartext) from the host's file into his. The host serves it, or his stale copy
+/// with the old list. Nothing he wrote with the old key gets in: the members who stayed follow the
+/// new list and re-encrypt their own edits, so nothing on the old key is needed from a copy.
+#[test]
+fn a_removed_member_writes_nothing_with_the_old_key() {
+    let t = team();
+    t.vault.upsert(login("Alarm", "alarm-pass")).unwrap();
+    let before = bytes(&t.vault);
+    let bob = Vault::open_shared(&before, &t.bob, None, "bob").unwrap();
+    t.vault.remove_member("acc_bob").unwrap();
+    tick();
+    let after = json(&t.vault);
+    let router = bob.items().into_iter().find(|i| i.title == "Router").unwrap();
+    let mut evil = router.clone();
+    evil.urls.push("https://evil.example".into());
+    bob.upsert(evil).unwrap();
+    let alarm = bob.items().into_iter().find(|i| i.title == "Alarm").unwrap();
+    bob.delete(alarm.id).unwrap();
+    bob.upsert(login("Injected", "x")).unwrap();
+    let stale = json(&bob);
+    let mut forged = stale.clone();
+    forged["members"] = after["members"].clone();
+    forged["header_updated_at"] = after["header_updated_at"].clone();
+    for file in [forged, stale] {
+        t.vault.merge_remote(to_bytes(&file)).unwrap();
+        let merged = t.vault.items().into_iter().find(|i| i.title == "Router").unwrap();
+        assert_eq!(merged.urls, ["https://router.example"]);
+        assert_eq!(titles(&t.vault), ["Alarm", "Router"]);
+        assert!(t
+            .vault
+            .find_for_url("https://evil.example/login".into())
+            .is_empty());
+    }
 }

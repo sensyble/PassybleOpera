@@ -373,9 +373,10 @@ pub(crate) struct VaultFile {
     /// one after the app restarted is still applied again. Older clients ignore it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     local_members: Option<Sealed>,
-    /// Vault keys replaced by [`Vault::change_password`] with `rotate_key`, each sealed with the
-    /// current key (AAD `pass/prevkey/v1:<vault_id>`), so copies encrypted with an older key can
-    /// still be merged.
+    /// Vault keys this vault replaced (a password change, a shared vault's key rotation), each
+    /// sealed with the current key (AAD `pass/prevkey/v1:<vault_id>`), so copies encrypted with an
+    /// older key can still be read. Such a copy never changes what the vault has
+    /// ([`Vault::merge_parsed`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     previous_keys: Vec<Sealed>,
     /// Authenticates the header (`header_updated_at`, `kdf`, `wrapped_key`) with the vault key: an
@@ -615,6 +616,110 @@ pub(crate) type PendingMembers = BTreeMap<String, Vec<(String, Vec<crate::share:
 
 fn prev_key_aad(vault_id: &str) -> Vec<u8> {
     format!("pass/prevkey/v1:{vault_id}").into_bytes()
+}
+
+/// A vault key's id, for the ids of [`quarantine_copy`]: a hash of the key, not the key.
+fn key_id(key: &Key) -> String {
+    let digest = Sha256::new()
+        .chain_update(b"pass/key-id/v1:")
+        .chain_update(key.as_slice())
+        .finalize();
+    b64_encode(&digest[..16])
+}
+
+/// What a copy encrypted with a key this vault replaced may still do in a merge.
+#[derive(Clone, Copy)]
+enum OnOldKey {
+    /// Whatever a copy on the current key may (the copy is on it).
+    Merge,
+    /// A personal vault: what the vault hasn't seen is kept only as a quarantined copy
+    /// ([`Inner::review_old_key_record`]).
+    Review,
+    /// A shared vault: nothing.
+    Ignore,
+}
+
+/// First character of the device id of a quarantined copy's version ([`quarantine_copy`]). The
+/// version's device id is authenticated with the record (item AAD v2), so every device that
+/// gets the copy on the current key keeps it quarantined, until the user saves it
+/// ([`Vault::accept_quarantined`] or any edit: the new version is the device's own).
+const QUARANTINE_MARK: char = '\u{3}';
+
+/// The most quarantined copies a vault holds; a copy on a replaced key beyond it is dropped.
+const MAX_QUARANTINED: usize = 1000;
+
+/// How far ahead of this device's clock a merged version may move [`Inner::last_ts`]: a copy
+/// on a replaced key must not push every later edit into the far future.
+const MAX_CLOCK_LEAD_MS: i64 = 24 * 60 * 60 * 1000;
+
+/// Whether a record version with this device id is a quarantined copy.
+fn is_quarantined(device_id: &str) -> bool {
+    device_id.starts_with(QUARANTINE_MARK)
+}
+
+/// The passkeys a vault has, for [`quarantine_copy`]: by credential id, each one's RP id and
+/// user handle.
+type KnownPasskeys = BTreeMap<Vec<u8>, Vec<(String, Vec<u8>)>>;
+
+/// What [`Inner::review_old_key_record`] needs across one merge.
+struct OldKeyReview {
+    /// [`key_id`] of the replaced key the copy is on.
+    key_id: String,
+    /// How many more quarantined copies the vault may take ([`MAX_QUARANTINED`]).
+    budget: usize,
+    passkeys: KnownPasskeys,
+}
+
+/// The quarantined copy of `item`, the version (`updated_at`, any device) of record `record_id`
+/// read from a copy on the replaced key `key_id`. One per record and key: its id comes from both,
+/// so a later version from the same key replaces it rather than adding one more, and a copy the
+/// user deleted stays deleted. Titled "... (conflict)", not a favorite, and without any passkey
+/// whose credential id the vault has for another site or account (a key restored by credential id
+/// must never reach a passkey someone else named).
+fn quarantine_copy(
+    record_id: &str,
+    key_id: &str,
+    updated_at: i64,
+    item: &Item,
+    known: &KnownPasskeys,
+) -> Record {
+    let digest = Sha256::new()
+        .chain_update(b"pass/old-key-copy/v1:")
+        .chain_update(serde_json::to_vec(&(record_id, key_id)).unwrap_or_default())
+        .finalize();
+    let mut bytes = [0u8; 16];
+    bytes.copy_from_slice(&digest[..16]);
+    // A UUID like any other item id (version 8: custom).
+    bytes[6] = (bytes[6] & 0x0f) | 0x80;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    let id = uuid::Uuid::from_bytes(bytes).to_string();
+    let mut item = item.clone();
+    item.id = id.clone();
+    let title = item.title.trim_end();
+    if !title.ends_with(field_merge::CONFLICT_SUFFIX.trim_start()) {
+        item.title = format!("{title}{}", field_merge::CONFLICT_SUFFIX);
+    }
+    item.favorite = false;
+    item.updated_at = updated_at;
+    item.passkeys.retain(|pk| {
+        known.get(&pk.credential_id).is_none_or(|theirs| {
+            theirs
+                .iter()
+                .all(|(rp, user)| rp.eq_ignore_ascii_case(&pk.rp_id) && *user == pk.user_handle)
+        })
+    });
+    let content = Sha256::digest(serde_json::to_vec(&item).unwrap_or_default());
+    Record {
+        id,
+        updated_at,
+        device_id: format!(
+            "{QUARANTINE_MARK}{}",
+            crate::encoding::hex(&content[..8])
+        ),
+        item: Some(item),
+        sealed: None,
+        meta: None,
+    }
 }
 
 fn header_aad(
@@ -1134,6 +1239,16 @@ impl Inner {
             .filter(|i| !i.is_trashed())
     }
 
+    /// [`Inner::live_items`] without the quarantined copies ([`quarantine_copy`]): what fills,
+    /// saves, passkey lookups and the lookalike checks look at.
+    fn usable_items(&self) -> impl Iterator<Item = &Item> {
+        self.records
+            .values()
+            .filter(|r| !is_quarantined(&r.device_id))
+            .filter_map(|r| r.item.as_ref())
+            .filter(|i| !i.is_trashed())
+    }
+
     /// The live items' search fields, made again only after a change ([`Caches`]).
     fn search_docs(&mut self) -> Arc<SearchDocs> {
         let revision = self.revision;
@@ -1161,11 +1276,11 @@ impl Inner {
             }
         }
         let all: Vec<Vec<String>> = self
-            .live_items()
+            .usable_items()
             .map(|i| login_sites(&i.urls, &i.android_apps))
             .collect();
         let (ids, logins): (Vec<String>, Vec<Vec<String>>) = self
-            .live_items()
+            .usable_items()
             .filter(|i| i.kind == ItemKind::Login)
             .map(|i| (i.id.clone(), login_sites(&i.urls, &i.android_apps)))
             .unzip();
@@ -1244,8 +1359,21 @@ impl Inner {
         purged
     }
 
-    fn put(&mut self, mut item: Item) -> Item {
+    fn put(&mut self, item: Item) -> Item {
+        self.put_as(item, false)
+    }
+
+    /// [`Inner::put`]. A quarantined copy ([`quarantine_copy`]) stays quarantined through every
+    /// write (an edit, a tag, the trash and back, a passkey added) unless `accept`: only
+    /// [`Vault::accept_quarantined`] lifts the mark.
+    fn put_as(&mut self, mut item: Item, accept: bool) -> Item {
         let previous = self.records.get(&item.id);
+        let device_id = match previous {
+            Some(r) if !accept && is_quarantined(&r.device_id) => {
+                format!("{QUARANTINE_MARK}{}", self.device_id)
+            }
+            _ => self.device_id.clone(),
+        };
         let prev_ts = previous.map_or(0, |r| r.updated_at);
         if item.created_at == 0 {
             item.created_at = previous
@@ -1258,7 +1386,7 @@ impl Inner {
         }
         item.updated_at = ts;
         // Which parts this edit changed, against the version it replaces (field_merge).
-        let stamp = (ts, self.device_id.clone());
+        let stamp = (ts, device_id.clone());
         let meta = match self.records.get(&item.id) {
             Some(Record {
                 item: Some(prev),
@@ -1272,7 +1400,7 @@ impl Inner {
         let record = Record {
             id: item.id.clone(),
             updated_at: ts,
-            device_id: self.device_id.clone(),
+            device_id,
             item: Some(item.clone()),
             sealed: None,
             meta: Some(meta),
@@ -1280,6 +1408,14 @@ impl Inner {
         self.records.insert(item.id.clone(), record);
         self.changed();
         item
+    }
+
+    /// Whether the record `id` holds a quarantined copy ([`quarantine_copy`]), live or in the
+    /// trash.
+    fn quarantined(&self, id: &str) -> bool {
+        self.records
+            .get(id)
+            .is_some_and(|r| r.item.is_some() && is_quarantined(&r.device_id))
     }
 
     /// Merges `remote`, a version of an item from another copy of the vault, into this vault's
@@ -1309,6 +1445,11 @@ impl Inner {
         else {
             return false;
         };
+        // A quarantined copy is never joined with another version: the join's version would be
+        // the merge's, not a quarantined one. The whole-item rule keeps each side's mark.
+        if is_quarantined(&local.device_id) || is_quarantined(&remote.device_id) {
+            return false;
+        }
         let Ok((mut theirs, true)) = decrypt_record(&file.vault_id, key, remote) else {
             return false;
         };
@@ -1390,6 +1531,115 @@ impl Inner {
             self.changed();
         }
         true
+    }
+
+    /// [`Vault::merge_remote`] of one record from a copy on a key this personal vault replaced
+    /// ([`OnOldKey::Review`]). Whoever kept that key (an old password cracked from a stale copy,
+    /// an emergency contact whose access was revoked, or any device that merged their copy while
+    /// it was still on that key) can seal anything with it, with any version, date and merge
+    /// metadata. So the record never replaces, deletes or merges into anything this vault has,
+    /// and never adds an ordinary item either: a version the vault hasn't seen, of an item it has
+    /// or of a new one, is kept only as a quarantined copy ([`quarantine_copy`]). Fills, saves and
+    /// passkey lookups leave quarantined copies out until the user accepts one. Tombstones are
+    /// ignored, and so is a version of an item the vault deleted or moved to the trash.
+    fn review_old_key_record(
+        &mut self,
+        file: &VaultFile,
+        key: &Key,
+        review: &mut OldKeyReview,
+        remote: &RecordFile,
+        stats: &mut MergeStats,
+    ) {
+        let version = (remote.updated_at, remote.device_id.as_str());
+        let local = self.records.get(&remote.id);
+        let gone = |r: &Record| r.item.as_ref().is_none_or(Item::is_trashed);
+        if remote.deleted || local.is_some_and(|l| gone(l) || l.version() == version) {
+            stats.unchanged += 1;
+            return;
+        }
+        let Ok((theirs, _)) = decrypt_record(&file.vault_id, key, remote) else {
+            stats.unchanged += 1;
+            return;
+        };
+        // A deletion (a move to the trash, too) on the old key is ignored like a tombstone.
+        let Some(their_item) = theirs.item.as_ref().filter(|i| !i.is_trashed()) else {
+            stats.unchanged += 1;
+            return;
+        };
+        if let Some(local) = local {
+            // A version ours already includes (an old copy of what was edited since) adds
+            // nothing; nor does one that holds what ours holds. Metadata the copy claims can only
+            // make it count as seen, never let it in.
+            let seen = match (local.meta.as_ref(), theirs.meta.as_ref()) {
+                (Some(ours), Some(m)) => ours.includes(m),
+                _ => version < local.version(),
+            };
+            let same = local.item.as_ref().is_some_and(|ours| {
+                let mut t = their_item.clone();
+                t.id = ours.id.clone();
+                t.updated_at = ours.updated_at;
+                t == *ours
+            });
+            if seen || same {
+                stats.unchanged += 1;
+                return;
+            }
+        }
+        let latest = now_ms().saturating_add(MAX_CLOCK_LEAD_MS);
+        let at = remote.updated_at.min(latest);
+        let copy = quarantine_copy(&remote.id, &review.key_id, at, their_item, &review.passkeys);
+        match self.records.get(&copy.id) {
+            None if review.budget > 0 => {
+                review.budget -= 1;
+                stats.added += 1;
+            }
+            // A later version from the same key replaces the copy while it is quarantined; one the
+            // user deleted, moved to the trash or accepted stays as it is.
+            Some(old)
+                if is_quarantined(&old.device_id)
+                    && !gone(old)
+                    && copy.updated_at > old.updated_at =>
+            {
+                stats.updated += 1;
+            }
+            _ => {
+                stats.unchanged += 1;
+                return;
+            }
+        }
+        self.last_ts = self.last_ts.max(copy.updated_at);
+        self.records.insert(copy.id.clone(), copy);
+        self.changed();
+    }
+
+    /// The summary of `item` with its usage and whether it is quarantined.
+    fn summary_of(&self, item: &Item) -> crate::summary::ItemSummary {
+        let mut summary =
+            crate::summary::ItemSummary::of(item).with_usage(self.usage_of(&item.id));
+        summary.quarantined = self.quarantined(&item.id);
+        summary
+    }
+
+    /// The quarantined copies this vault holds.
+    fn quarantined_count(&self) -> usize {
+        self.records
+            .values()
+            .filter(|r| r.item.is_some() && is_quarantined(&r.device_id))
+            .count()
+    }
+
+    /// Every passkey of the vault, for [`quarantine_copy`].
+    fn known_passkeys(&self) -> KnownPasskeys {
+        let mut known = KnownPasskeys::new();
+        for item in self.records.values().filter_map(|r| r.item.as_ref()) {
+            for pk in &item.passkeys {
+                known
+                    .entry(pk.credential_id.clone())
+                    .or_default()
+                    .push((pk.rp_id.clone(), pk.user_handle.clone()));
+            }
+        }
+        known
     }
 
     /// `usage` without counts for items this vault knows are deleted.
@@ -1571,7 +1821,7 @@ impl Inner {
 
     /// Replaces the vault key with `new_vk`: the current key, the earlier ones and `extra` (keys
     /// of other copies, from a shared vault's merge) become previous keys sealed with the new
-    /// one, so copies encrypted with any of them still merge; every item, the usage and the
+    /// one, so copies encrypted with any of them can still be read; every item, the usage and the
     /// settings are re-encrypted on the next save.
     fn replace_key(&mut self, new_vk: Key, extra: Vec<Key>) -> Result<()> {
         let vault_id = self.vault_id.clone();
@@ -2063,9 +2313,10 @@ impl Vault {
 
     /// Gives the vault a new password (fresh salt, `kdf`'s parameters) and a new vault key: every
     /// item is re-encrypted on the next save, and the old key is kept (sealed with the new one) so
-    /// older copies can still be merged. A copy of the file from before the change (kept by a
-    /// server, Google Drive's revisions or a backup) opens only with the old password, and even
-    /// cracked it gives only the old key: nothing written afterwards. The recovery code wrapped the
+    /// older copies can still be read. A copy of the file from
+    /// before the change (kept by a server, Google Drive's revisions or a backup) opens only with
+    /// the old password, and even cracked it gives only the old key: it reads nothing written
+    /// afterwards, and what it writes never changes what the vault has ([`Vault::merge_remote`]). The recovery code wrapped the
     /// old key and goes (offer a new one), and emergency grants and admin recovery enrolments of
     /// this vault go stale ([`Vault::emergency_grant_current`],
     /// [`Vault::admin_recovery_enrollment_current`] turn false). The KEK is derived before anything
@@ -2091,7 +2342,8 @@ impl Vault {
         inner.replace_key(crypto::random_key(), Vec::new())?;
         // The recovery code wraps the old key, and can't be re-wrapped without the code (shown
         // once, never stored). Whoever knew the old password may have had the old key, so nothing
-        // derived from it may unlock the new one: the code goes.
+        // derived from it may unlock the new one: the code goes. Nor may the old key write: a
+        // copy sealed with it never changes what the vault has (`merge_parsed`).
         inner.recovery = None;
         inner.wrapped_key = seal(&kek, inner.vk.as_slice(), &vk_aad(&vault_id))?;
         inner.kdf = kdf;
@@ -2164,6 +2416,10 @@ impl Vault {
     pub(crate) fn remote_is_behind(&self, remote: &VaultFile) -> bool {
         let inner = self.lock();
         if inner.header_updated_at > remote.header_updated_at {
+            return true;
+        }
+        // A copy on a key this vault replaced: ours goes over it.
+        if check_key(remote, &inner.vk).is_err() {
             return true;
         }
         // Another members list than ours: had it won, the merge would have adopted it.
@@ -2282,7 +2538,7 @@ impl Vault {
     fn logins_where(&self, mut score: impl FnMut(&Item) -> MatchQuality) -> Vec<Item> {
         let inner = self.lock();
         let mut found: Vec<(MatchQuality, i64, Item)> = inner
-            .live_items()
+            .usable_items()
             .filter(|i| i.kind == ItemKind::Login)
             .filter_map(|i| {
                 let q = score(i);
@@ -2488,7 +2744,7 @@ impl Vault {
         let inner = self.lock();
         let mut found: Vec<crate::summary::ItemSummary> = inner
             .live_items()
-            .map(|item| crate::summary::ItemSummary::of(item).with_usage(inner.usage_of(&item.id)))
+            .map(|item| inner.summary_of(item))
             .collect();
         found.sort_by_cached_key(|i| i.title.to_lowercase());
         found
@@ -2605,7 +2861,7 @@ impl Vault {
         let inner = self.lock();
         let mut found: Vec<crate::summary::ItemSummary> = inner
             .trashed_items()
-            .map(|item| crate::summary::ItemSummary::of(item).with_usage(inner.usage_of(&item.id)))
+            .map(|item| inner.summary_of(item))
             .collect();
         found.sort_by(|a, b| {
             b.trashed_at
@@ -2777,7 +3033,7 @@ impl Vault {
     ) -> Vec<PasskeyMatch> {
         let inner = self.lock();
         let mut found: Vec<PasskeyMatch> = inner
-            .live_items()
+            .usable_items()
             .flat_map(|item| {
                 item.passkeys
                     .iter()
@@ -2843,9 +3099,82 @@ impl Vault {
         self.upsert(item)
     }
 
-    /// Merges another copy of this vault (e.g. downloaded from sync) into this one.
+    /// Merges another copy of this vault (e.g. downloaded from sync, or this device's own file)
+    /// into this one. A copy on a key this vault replaced never changes what the vault has, this
+    /// device's own file included (while on that key it may have merged anyone's copy): a
+    /// personal vault keeps what it hasn't seen only as quarantined copies
+    /// ([`Vault::is_quarantined`]), a shared vault takes nothing from it.
     pub fn merge_remote(&self, remote_file: Vec<u8>) -> Result<MergeStats> {
         self.merge_parsed(&parse_file(&remote_file)?)
+    }
+
+    /// Whether `file` is a copy of this vault on its current key: `false` for a copy on a key it
+    /// replaced (whose deletions and settings a merge doesn't take: keep such a file rather than
+    /// throw it away), another vault's file or one that doesn't parse.
+    pub fn is_on_current_key(&self, file: Vec<u8>) -> bool {
+        let Ok(parsed) = parse_file(&file) else {
+            return false;
+        };
+        let inner = self.lock();
+        parsed.vault_id == inner.vault_id && check_key(&parsed, &inner.vk).is_ok()
+    }
+
+    /// Whether item `id` is a quarantined copy: what a copy on a replaced key held that this vault
+    /// hadn't seen ([`Vault::merge_remote`]). It is listed (titled "... (conflict)",
+    /// [`crate::ItemSummary::quarantined`]) but never filled, offered for a save, a passkey, a
+    /// merge of duplicates, an import or a copy to another vault. It stays quarantined through any
+    /// edit or a trip to the trash, until the user accepts it ([`Vault::accept_quarantined`]).
+    pub fn is_quarantined(&self, id: String) -> bool {
+        self.lock().quarantined(&id)
+    }
+
+    /// The version of quarantined copy `id` the user is shown, to pass to
+    /// [`Vault::accept_quarantined`]; `None` unless it is a live quarantined copy. A later copy on
+    /// the old key may replace the content (while it stays quarantined): the version then differs.
+    pub fn quarantined_version(&self, id: String) -> Option<String> {
+        let inner = self.lock();
+        let record = inner.records.get(&id)?;
+        if !inner.quarantined(&id) || record.item.as_ref().is_none_or(Item::is_trashed) {
+            return None;
+        }
+        let digest = Sha256::new()
+            .chain_update(b"pass/quarantined-version/v1:")
+            .chain_update(
+                serde_json::to_vec(&(record.updated_at, &record.device_id)).unwrap_or_default(),
+            )
+            .finalize();
+        Some(crate::encoding::hex(&digest[..16]))
+    }
+
+    /// The user accepts quarantined copy `id` as it was shown to them: `version` is what
+    /// [`Vault::quarantined_version`] gave then. It is saved as an ordinary item of this device,
+    /// without the "(conflict)" mark. `Conflict` if the copy changed since (show it again);
+    /// `NotFound` unless it is a live quarantined copy.
+    pub fn accept_quarantined(&self, id: String, version: String) -> Result<Item> {
+        let current = self
+            .quarantined_version(id.clone())
+            .ok_or_else(|| PassError::NotFound(tr!("vault.no_item")))?;
+        if !crate::crypto::ct_eq(current.as_bytes(), version.as_bytes()) {
+            return Err(PassError::Conflict(tr!("vault.quarantined_changed")));
+        }
+        let mut inner = self.lock();
+        inner.check_writable()?;
+        let mut item = inner
+            .live(&id)
+            .cloned()
+            .ok_or_else(|| PassError::NotFound(tr!("vault.no_item")))?;
+        if let Some(title) = item.title.strip_suffix(field_merge::CONFLICT_SUFFIX) {
+            item.title = title.to_string();
+        }
+        Ok(inner.put_as(item, true))
+    }
+
+    /// The live items without the quarantined copies: what fills, autotype, the OS passkey list,
+    /// duplicate finding, merges, imports and the AI tools work on ([`Vault::is_quarantined`]).
+    pub fn usable_items(&self) -> Vec<Item> {
+        let mut items: Vec<Item> = self.lock().usable_items().cloned().collect();
+        items.sort_by_cached_key(|i| i.title.to_lowercase());
+        items
     }
 }
 
@@ -3109,12 +3438,51 @@ impl Vault {
                 .ok_or_else(|| PassError::Crypto(tr!("vault.different_key")))?
         };
         let same_key = remote_key.as_slice() == inner.vk.as_slice();
+        // A replaced key reads, it doesn't write. Whoever kept it (an old password cracked from a
+        // stale copy, an emergency contact whose access was revoked, a member removed from a
+        // shared vault, or a device of the user's that merged their copy while still on that key)
+        // can seal anything with it, with any version, date and merge metadata, so a copy on it
+        // never replaces, deletes or merges into anything this vault has.
+        let on_old_key = if same_key {
+            OnOldKey::Merge
+        } else if inner.shared.is_some() {
+            OnOldKey::Ignore
+        } else {
+            OnOldKey::Review
+        };
+        let mut review = OldKeyReview {
+            key_id: key_id(&remote_key),
+            budget: 0,
+            passkeys: KnownPasskeys::new(),
+        };
+        if matches!(on_old_key, OnOldKey::Review) {
+            review.budget = MAX_QUARANTINED.saturating_sub(inner.quarantined_count());
+            review.passkeys = inner.known_passkeys();
+        }
 
         let mut stats = MergeStats::default();
         // Passwords of the version that lost a merge that the winner shows no sign of having
         // seen ([`unseen_passwords`]): kept in the winner's password history below.
         let mut rescued: BTreeMap<String, Vec<PasswordHistoryEntry>> = BTreeMap::new();
         for remote_record in &remote.items {
+            match on_old_key {
+                OnOldKey::Merge => {}
+                // The members who stay follow the new list and re-encrypt their own edits.
+                OnOldKey::Ignore => {
+                    stats.unchanged += 1;
+                    continue;
+                }
+                OnOldKey::Review => {
+                    inner.review_old_key_record(
+                        remote,
+                        &remote_key,
+                        &mut review,
+                        remote_record,
+                        &mut stats,
+                    );
+                    continue;
+                }
+            }
             if inner.join_record(remote, &remote_key, same_key, remote_record, &mut stats) {
                 continue;
             }
@@ -3300,8 +3668,12 @@ impl Vault {
                 }
             }
         }
-        inner.merge_usage(remote, &remote_key, same_key);
-        inner.merge_settings(remote, &remote_key, same_key);
+        // Settings hold keysets and trust records, and usage orders what fills and passkey
+        // lookups offer first: neither is taken from a copy on a replaced key.
+        if matches!(on_old_key, OnOldKey::Merge) {
+            inner.merge_usage(remote, &remote_key, same_key);
+            inner.merge_settings(remote, &remote_key, same_key);
+        }
         // Member changes of this device that lost to a concurrent list, applied again.
         inner.after_members_merge();
         Ok(stats)
@@ -3403,6 +3775,81 @@ mod tests {
             .get(META_KEY)
             .is_none());
     }
+
+    /// Whoever kept a replaced key chooses the versions and merge metadata of what they seal: an
+    /// edit of a stale copy dated at the very moment of the rotation, claiming it changed only the
+    /// websites, would be joined into the newer version (keeping its new password) and stay there.
+    /// It changes nothing; it is kept as a quarantined copy that is never filled.
+    #[test]
+    fn a_backdated_old_key_edit_is_not_joined_into_a_newer_version() {
+        let laptop = Vault::create_with_kdf("old", "laptop", fast_kdf()).unwrap();
+        let bank = laptop
+            .upsert(Item {
+                title: "Bank".into(),
+                password: "real-1".into(),
+                urls: vec!["https://bank.example".into()],
+                ..Default::default()
+            })
+            .unwrap();
+        let stale = laptop.serialize().unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(3));
+        laptop
+            .change_password("old".into(), "new".into())
+            .unwrap();
+        let retired = laptop.lock().header_updated_at;
+        std::thread::sleep(std::time::Duration::from_millis(3));
+        let mut b = laptop.get(bank.id.clone()).unwrap();
+        b.password = "real-2".into();
+        laptop.upsert(b).unwrap();
+
+        let cracked = Vault::unlock(stale, "old".into(), "x".into()).unwrap();
+        {
+            let mut inner = cracked.lock();
+            let record = inner.records.get_mut(&bank.id).unwrap();
+            let prev = record.item.clone().unwrap();
+            let prev_version = (record.updated_at, record.device_id.clone());
+            let mut evil = prev.clone();
+            evil.urls.push("https://evil.example".into());
+            evil.updated_at = retired;
+            let meta = ItemMeta::after_edit(
+                &prev,
+                record.meta.as_ref(),
+                (prev_version.0, &prev_version.1),
+                &evil,
+                (retired, "attacker".into()),
+            );
+            assert!(meta.valid_for((retired, "attacker")));
+            record.item = Some(evil);
+            record.updated_at = retired;
+            record.device_id = "attacker".into();
+            record.meta = Some(meta);
+            record.sealed = None;
+        }
+        laptop.merge_remote(cracked.serialize().unwrap()).unwrap();
+        let merged = laptop.get(bank.id.clone()).unwrap();
+        assert_eq!(merged.urls, ["https://bank.example"]);
+        assert_eq!(merged.password, "real-2");
+        let mut titles: Vec<String> = laptop.items().into_iter().map(|i| i.title).collect();
+        titles.sort();
+        assert_eq!(titles, ["Bank", "Bank (conflict)"]);
+        let copy = laptop
+            .items()
+            .into_iter()
+            .find(|i| i.title == "Bank (conflict)")
+            .unwrap();
+        assert!(laptop.is_quarantined(copy.id));
+        assert!(laptop
+            .find_for_url("https://evil.example/".into())
+            .is_empty());
+        // The same copy merged through a device still on the old key (it merges it as a copy on
+        // its own key) and then into the current vault: still only the quarantined copy.
+        let pc2 = Vault::unlock(cracked.serialize().unwrap(), "old".into(), "pc2".into()).unwrap();
+        pc2.merge_remote(cracked.serialize().unwrap()).unwrap();
+        laptop.merge_remote(pc2.serialize().unwrap()).unwrap();
+        assert_eq!(laptop.get(bank.id).unwrap().urls, ["https://bank.example"]);
+        assert_eq!(laptop.items().len(), 2);
+    }
+
 
     /// Rewrites `file` the way clients before record AAD v2 wrote it: items sealed with the v1
     /// AAD, tombstones without a tag, no header authenticator.

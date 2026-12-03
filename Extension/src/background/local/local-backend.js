@@ -90,6 +90,36 @@ export class LocalBackend {
     });
   }
 
+  /**
+   * A quarantined copy (an old-key copy the vault won't fill until the user keeps it), for the review view:
+   * `{ id, quarantined, version, kind, title, username, urls }`, never a secret.
+   */
+  quarantine(id) {
+    return this._copyCall('quarantine', [String(id)]);
+  }
+
+  /** Keeps the copy as shown (`version` from quarantine()): `{ kept: true, id, title }` or `{ kept: false, changed: true }`. */
+  keepQuarantined(id, version) {
+    return this._copyCall('acceptQuarantined', [String(id), String(version)]);
+  }
+
+  /** Moves the copy to the trash: `{ deleted: true }`. Only a quarantined copy. */
+  deleteQuarantined(id) {
+    return this._copyCall('deleteQuarantined', [String(id)]);
+  }
+
+  _copyCall(name, args) {
+    return this.withAgent(async (agent) => {
+      if (typeof agent[name] !== 'function') {
+        throw new PassError(ErrorCode.NOT_SUPPORTED, 'This build of the browser vault cannot review copies');
+      }
+      agent.tick();
+      const out = parse(agent[name](...args));
+      if (out.error) throw toError(out.error);
+      return out.result ?? {};
+    });
+  }
+
   /** A value the Teams code copies: written and cleared like the agent's `copy` effects. */
   releaseCopy(text) {
     if (typeof text === 'string' && text) this._emit('copy', { text });

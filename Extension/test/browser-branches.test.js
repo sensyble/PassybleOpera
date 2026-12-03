@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { browserVaultSupported, lockOnComputerLockSupported } from '../src/shared/vault-mode.js';
 import { cameBackTo, webAuthRedirect } from '../src/background/web-auth.js';
-import { ACCOUNT_DATA, SYNC_DATA, askDataConsent, hasDataConsent, optionalDataCategories } from '../src/shared/data-consent.js';
+import { ACCOUNT_DATA, askDataConsent, hasDataConsent, optionalDataCategories } from '../src/shared/data-consent.js';
 import { isSafariExtension, safariPort } from '../src/background/native-safari.js';
 import { NativeClient } from '../src/background/native-client.js';
 import { isHostMissing } from '../src/shared/messages.js';
@@ -56,7 +56,7 @@ test('cameBackTo: the answer is at exactly the redirect (origin, or origin and p
 });
 
 /** A Firefox-like API with the optional data consent categories. */
-function firefoxApi({ grant = true, optional = SYNC_DATA } = {}) {
+function firefoxApi({ grant = true, optional = ACCOUNT_DATA } = {}) {
   const calls = [];
   return {
     calls,
@@ -82,7 +82,7 @@ test('data consent in Firefox: asks for the declared categories only, synchronou
   assert.deepEqual(api.calls, [['request', { data_collection: ['authenticationInfo'] }]]);
   assert.equal(await pending, true);
   assert.equal(await askDataConsent(ACCOUNT_DATA, firefoxApi({ grant: false })), false, 'the user said no');
-  assert.equal(await hasDataConsent(SYNC_DATA, firefoxApi({ grant: false })), false);
+  assert.equal(await hasDataConsent(ACCOUNT_DATA, firefoxApi({ grant: false })), false);
   const throwing = firefoxApi();
   throwing.permissions.request = () => { throw new Error('not from a user action'); };
   assert.equal(await askDataConsent(ACCOUNT_DATA, throwing), false);

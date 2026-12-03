@@ -2366,6 +2366,37 @@ const pageHandlers = {
   },
 
   /**
+   * An unverified (quarantined) copy from the search: the Passyble app shows it for review (`app.show_item`; a
+   * search hit needs no page). The vault in this browser reviews it in the popup instead (popup.quarantine).
+   */
+  async 'popup.review-item'(msg) {
+    if (await inBrowserMode()) throw new PassError(ErrorCode.NOT_SUPPORTED, 'The popup reviews this copy');
+    const url = msg.tabId !== undefined ? await tabUrl(msg.tabId).catch(() => '') : '';
+    return editCall('app.show_item', { url: isWebUrl(url) ? url : '', id: itemId(msg.id) }, promptFor(msg));
+  },
+
+  /** The vault in this browser: an unverified copy as the review shows it (no secret) and the version to keep. */
+  async 'popup.quarantine'(msg) {
+    if (!(await inBrowserMode())) throw new PassError(ErrorCode.NOT_SUPPORTED, 'The Passyble app reviews this copy');
+    return local.quarantine(itemId(msg.id));
+  },
+
+  /** Keeps the copy as it was shown: `{ kept: false, changed: true }` when it changed since. */
+  async 'popup.quarantine-keep'(msg) {
+    if (!(await inBrowserMode())) throw new PassError(ErrorCode.NOT_SUPPORTED, 'The Passyble app reviews this copy');
+    if (typeof msg.version !== 'string' || !msg.version || msg.version.length > 128) throw badParams('Bad version');
+    const res = await local.keepQuarantined(itemId(msg.id), msg.version);
+    if (res?.kept) refreshActiveBadges();
+    return res;
+  },
+
+  /** Moves the copy to the trash (the normal delete). */
+  async 'popup.quarantine-delete'(msg) {
+    if (!(await inBrowserMode())) throw new PassError(ErrorCode.NOT_SUPPORTED, 'The Passyble app reviews this copy');
+    return local.deleteQuarantined(itemId(msg.id));
+  },
+
+  /**
    * The desktop app copies the value itself (out of clipboard history; it never comes to the browser). `own`: the
    * tab's own login, counted as a fill. A `lookalike` result's secret is copied only after the user says yes.
    */

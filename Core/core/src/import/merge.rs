@@ -326,7 +326,7 @@ pub(crate) fn merge(members: &[Member], decision: &ImportDecision, now: i64) -> 
     for m in &members[1..] {
         for url in &m.item.urls {
             if url_keys.insert(url_key(url)) {
-                out.push_url_from(&m.item, url);
+                out.push_url_from(m.item, url);
             }
         }
         for app in &m.item.android_apps {

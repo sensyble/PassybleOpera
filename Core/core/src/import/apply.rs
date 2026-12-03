@@ -558,7 +558,8 @@ pub(crate) fn commit(
     report: &ImportReport,
     decisions: &HashMap<String, ImportDecision>,
 ) -> Result<ImportResult> {
-    let plan = plan(&vault.items(), &report.items, decisions, crate::now_ms());
+    // Never into a quarantined copy (`Vault::is_quarantined`): a match there adds a new item.
+    let plan = plan(&vault.usable_items(), &report.items, decisions, crate::now_ms());
     let mut failed = 0u32;
     for mut item in plan.writes {
         // Notes merged from several entries stay within the cap (or the stored copy's length).

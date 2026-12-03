@@ -42,7 +42,7 @@ const blockedReply = (extra = {}) => (msg) => {
   if (msg.type === 'popup.state') return { ok: true, result: { ...READ_ONLY_STATE, ...extra.state } };
   if (msg.type === 'popup.search') return { ok: true, result: { items: RESULTS, truncated: false } };
   if (msg.type === 'popup.copy-item') return { ok: true, result: { copied: true, field: msg.field } };
-  if (msg.type === 'update.apply') return extra.apply ?? { ok: true, result: { store: 'https://chromewebstore.google.com/search/Passyble' } };
+  if (msg.type === 'update.apply') return extra.apply ?? { ok: true, result: { store: 'https://chromewebstore.google.com/detail/ilhijdcecmibehaghbmfdleehhakkcgp' } };
   return { ok: true, result: null };
 };
 

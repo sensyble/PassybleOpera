@@ -4,6 +4,7 @@ description = "Argon2id alone, as a tiny WebAssembly module the browser extensio
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 publish = false
 
 # `cdylib` with raw exports and no JavaScript glue; `rlib` for the native test.

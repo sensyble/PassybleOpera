@@ -394,6 +394,80 @@ impl BrowserHost {
         answer
     }
 
+    /// Quarantined copy `id` as the review banner shows it ([`pass_core::Vault::is_quarantined`]):
+    /// `{ "id", "quarantined": true, "version", "kind", "title", "username", "urls" }`, no secret.
+    /// Pass `version` to [`BrowserHost::accept_quarantined`]. `{ "id", "quarantined": false }` for
+    /// an ordinary item or one that is gone.
+    pub fn quarantine(&self, id: &str) -> HostResult {
+        let vault = self.open_vault()?;
+        let (Some(version), Some(item)) = (
+            vault.quarantined_version(id.to_string()),
+            vault.get(id.to_string()),
+        ) else {
+            return Ok(json!({ "id": id, "quarantined": false }));
+        };
+        let urls: Vec<&String> = item
+            .urls
+            .iter()
+            .filter(|u| {
+                let u = u.trim();
+                !pass_core::APP_PIN_PREFIXES.iter().any(|prefix| {
+                    u.get(..prefix.len())
+                        .is_some_and(|head| head.eq_ignore_ascii_case(prefix))
+                })
+            })
+            .collect();
+        Ok(json!({
+            "id": item.id, "quarantined": true, "version": version, "kind": item.kind.as_str(),
+            "title": item.title, "username": item.username, "urls": urls,
+        }))
+    }
+
+    /// The user keeps quarantined copy `id` as it was shown (`version` from
+    /// [`BrowserHost::quarantine`]): `{ "kept": true, "id", "title" }`, saved. `{ "kept": false,
+    /// "changed": true }` when the copy changed since (show it again); `not_found` unless it is a
+    /// live quarantined copy.
+    pub fn accept_quarantined(&self, id: &str, version: &str) -> HostResult {
+        let vault = self.open_vault()?;
+        match vault.accept_quarantined(id.to_string(), version.to_string()) {
+            Ok(item) => {
+                self.vault_edited()?;
+                Ok(json!({ "kept": true, "id": item.id, "title": item.title }))
+            }
+            Err(PassError::Conflict(_)) => Ok(json!({ "kept": false, "changed": true })),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    /// Moves quarantined copy `id` to the trash (the normal delete) and saves:
+    /// `{ "deleted": true }`. Only a quarantined copy: anything else is `not_found`.
+    pub fn delete_quarantined(&self, id: &str) -> HostResult {
+        let vault = self.open_vault()?;
+        if vault.quarantined_version(id.to_string()).is_none() {
+            return Err(rpc(ErrorCode::NotFound, "no such copy"));
+        }
+        vault.delete(id.to_string())?;
+        self.vault_edited()?;
+        Ok(json!({ "deleted": true }))
+    }
+
+    /// The unlocked vault, as a use of it.
+    fn open_vault(&self) -> Result<Arc<pass_core::Vault>, RpcError> {
+        if !self.has_vault() {
+            return Err(no_vault());
+        }
+        self.agent
+            .vault()
+            .ok_or_else(|| rpc(ErrorCode::Locked, "Vault is locked"))
+    }
+
+    /// After a change made here: saved, and the extension told the vault changed.
+    fn vault_edited(&self) -> Result<(), RpcError> {
+        self.agent.save()?;
+        pass_agent::Ui::vault_changed(self.ui.as_ref());
+        Ok(())
+    }
+
     /// Runs the agent's timers. Call at [`BrowserHost::next_tick`] and after each request.
     pub fn tick(&self) {
         self.agent.tick();

@@ -127,7 +127,9 @@ impl SearchLists {
                 }],
                 HashMap::new(),
             );
+            // A quarantined copy's websites are not the user's: a page of one is still checked.
             let sites: Vec<String> = all()
+                .filter(|i| !i.quarantined)
                 .flat_map(|i| login_sites(&i.urls, &i.android_apps))
                 .collect();
             Searching {
@@ -210,6 +212,11 @@ impl Agent {
                     "domain": i.domain, "has_totp": i.has_totp, "favorite": i.favorite,
                     "vault_id": listed.ref_of(&i.id).map(|r| r.id.clone()),
                 });
+                // A quarantined copy is listed so the user can review it, marked so nothing
+                // offers to fill or copy it.
+                if i.quarantined {
+                    row["quarantined"] = json!(true);
+                }
                 if let Some(like) = check
                     .as_ref()
                     .and_then(|c| c.against(i.urls.iter().map(String::as_str)))
@@ -331,6 +338,9 @@ impl Agent {
             .iter()
             .find(|i| i.id == p.id)
             .ok_or_else(|| RpcError::new(ErrorCode::NotFound, "no such item"))?;
+        if summary.quarantined {
+            return Err(unverified_copy());
+        }
         let of_page = p.url.as_deref().is_some_and(|url| {
             summaries_for_url(list.clone(), url.to_string())
                 .iter()
@@ -430,6 +440,9 @@ impl Agent {
         let item = vault
             .get(p.id.clone())
             .ok_or_else(|| RpcError::new(ErrorCode::NotFound, "no such item"))?;
+        if vault.is_quarantined(item.id.clone()) {
+            return Err(unverified_copy());
+        }
         if vault
             .logins_of_page(p.url.clone())
             .iter()
@@ -515,4 +528,13 @@ mod tests {
         assert!(matches(&item, "work exmaple"));
         assert!(!matches(&item, "x.exe"));
     }
+}
+
+/// A quarantined copy (`Vault::is_quarantined`) is never filled or copied, not even on request:
+/// the user keeps it in the app first.
+fn unverified_copy() -> RpcError {
+    RpcError::new(
+        ErrorCode::InvalidState,
+        "This is an unverified copy. Review it in Passyble first",
+    )
 }

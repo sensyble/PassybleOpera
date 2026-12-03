@@ -6,9 +6,9 @@ Passyble is a password manager. The extension fills logins, 2FA codes, passkeys,
 works with the Passyble desktop app on the same computer, or keeps its own encrypted vault in the browser
 if you don't have the app.
 
-- Website: https://passyble.com
-- Privacy policy: https://passyble.com/privacy/
-- Help: https://passyble.com/guides/
+- Website: https://www.passyble.com
+- Privacy policy: https://www.passyble.com/privacy/
+- Help: https://www.passyble.com/guides/
 
 ## Layout
 

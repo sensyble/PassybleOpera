@@ -134,6 +134,14 @@ impl ItemMeta {
     fn has_seen(&self, stamp: &Stamp) -> bool {
         self.s.get(&stamp.1).is_some_and(|&t| t >= stamp.0)
     }
+
+    /// Whether this version includes every write `other` includes.
+    pub(crate) fn includes(&self, other: &ItemMeta) -> bool {
+        other
+            .s
+            .iter()
+            .all(|(device, &t)| self.s.get(device).is_some_and(|&ours| ours >= t))
+    }
 }
 
 /// One side of a [`join`]: a live item version with its metadata.
@@ -568,11 +576,14 @@ pub(crate) fn join(id: &str, l: &Side<'_>, r: &Side<'_>) -> Option<Outcome> {
 /// a copy the user deleted stays deleted: its tombstone is newer). A copy carries no merge
 /// metadata: until someone edits it, it merges by the whole-item rule.
 fn conflict_copy(id: &str, loser: &Side<'_>) -> ConflictCopy {
+    copy_of(id, loser.version, loser.item)
+}
+
+/// The conflict copy of `item`, the version `version` of item `id` ([`conflict_copy`]).
+fn copy_of(id: &str, version: (i64, &str), item: &Item) -> ConflictCopy {
     let digest = Sha256::new()
         .chain_update(b"pass/conflict-copy/v1:")
-        .chain_update(
-            serde_json::to_vec(&(id, loser.version.0, loser.version.1)).unwrap_or_default(),
-        )
+        .chain_update(serde_json::to_vec(&(id, version.0, version.1)).unwrap_or_default())
         .finalize();
     let mut bytes = [0u8; 16];
     bytes.copy_from_slice(&digest[..16]);
@@ -580,13 +591,13 @@ fn conflict_copy(id: &str, loser: &Side<'_>) -> ConflictCopy {
     bytes[6] = (bytes[6] & 0x0f) | 0x80;
     bytes[8] = (bytes[8] & 0x3f) | 0x80;
     let copy_id = uuid::Uuid::from_bytes(bytes).to_string();
-    let mut item = loser.item.clone();
+    let mut item = item.clone();
     item.id = copy_id.clone();
     item.title = format!("{}{CONFLICT_SUFFIX}", item.title.trim_end());
-    item.updated_at = loser.version.0;
+    item.updated_at = version.0;
     let content = Sha256::digest(serde_json::to_vec(&item).unwrap_or_default());
     let version = (
-        loser.version.0,
+        version.0,
         format!("{COPY_MARK}{}", crate::encoding::hex(&content[..8])),
     );
     ConflictCopy {

@@ -1,6 +1,6 @@
 //! How the 2FA step went on each site after a fill, so the extension stops offering a code on
-//! sites that usually don't ask for one. An attempt keeps its strongest outcome (`used` > `asked`
-//! > `skipped`). Sites are keyed by a salted SHA-256 of their registrable domain and the file
+//! sites that usually don't ask for one. An attempt keeps its strongest outcome (`used`, then
+//! `asked`, then `skipped`). Sites are keyed by a salted SHA-256 of their registrable domain and the file
 //! holds nothing else. It is device-local and never synced.
 
 use std::collections::{HashMap, VecDeque};

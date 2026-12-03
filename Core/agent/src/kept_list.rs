@@ -135,6 +135,9 @@ struct StoredItem {
     has_fields: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     url_rules: Vec<UrlRule>,
+    /// A quarantined copy (`Vault::is_quarantined`): never matched, also while soft-locked.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    quarantined: bool,
 }
 
 /// [`CardSummary`] as stored: the public part of a card only (never the number, code or PIN).
@@ -216,6 +219,7 @@ impl StoredItem {
             }),
             has_fields: s.has_fields,
             url_rules: s.url_rules.clone(),
+            quarantined: s.quarantined,
         }
     }
 
@@ -267,6 +271,7 @@ impl StoredItem {
             // The kept list never holds the trash.
             trashed_at: None,
             url_rules: self.url_rules,
+            quarantined: self.quarantined,
         })
     }
 }
@@ -805,6 +810,7 @@ pub(crate) mod tests {
                 #[cfg(feature = "gdrive")]
                 gdrive: None,
                 kept_list: Some(dir.path().join("kept").join("v1.bin")),
+                old_key_dir: None,
             };
             Setup { _dir: dir, config }
         }

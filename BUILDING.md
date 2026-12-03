@@ -1,4 +1,4 @@
-# Building Passyble for Opera 0.1.3 from source
+# Building Passyble for Opera 0.1.4 from source
 
 The extension is plain JavaScript (no bundler, no minifier): every .js file in pass-opera.zip is the
 file in Extension/src/ as is. The only generated files are the browser vault's WebAssembly in src/wasm/:

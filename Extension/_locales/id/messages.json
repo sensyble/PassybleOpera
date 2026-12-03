@@ -3544,5 +3544,35 @@
   },
   "clipNoteFull": {
     "message": "Catatan itu sudah penuh. Simpan pilihan sebagai catatan baru."
+  },
+  "quarantineUnverified": {
+    "message": "Salinan belum diverifikasi"
+  },
+  "quarantineBody": {
+    "message": "Salinan ini berasal dari perangkat yang masih memakai kunci brankas lama Anda. Passyble tidak akan mengisinya atau menawarkannya di mana pun sampai Anda menyimpannya. Simpan hanya jika Anda mengenali detail ini."
+  },
+  "quarantineKeep": {
+    "message": "Simpan salinan ini"
+  },
+  "quarantineDelete": {
+    "message": "Hapus"
+  },
+  "quarantineChanged": {
+    "message": "Salinan ini berubah. Periksa lagi sebelum menyimpannya."
+  },
+  "quarantineKept": {
+    "message": "Salinan disimpan"
+  },
+  "quarantineDeleted": {
+    "message": "Salinan dihapus"
+  },
+  "quarantineReviewInApp": {
+    "message": "Tinjau di Passyble"
+  },
+  "quarantineReview": {
+    "message": "Tinjau"
+  },
+  "quarantineGone": {
+    "message": "Salinan ini tidak lagi menunggu ditinjau."
   }
 }

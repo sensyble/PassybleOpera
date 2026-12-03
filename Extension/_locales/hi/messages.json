@@ -3673,5 +3673,35 @@
   },
   "clipNoteFull": {
     "message": "वह नोट भर गया है। चुने हुए टेक्स्ट को नए नोट के रूप में सेव करें।"
+  },
+  "quarantineUnverified": {
+    "message": "असत्यापित कॉपी"
+  },
+  "quarantineBody": {
+    "message": "यह कॉपी ऐसे डिवाइस से आई है जो अब भी आपकी पुरानी वॉल्ट कुंजी इस्तेमाल कर रहा था। जब तक आप इसे रखते नहीं, Passyble इसे न भरेगा और न कहीं सुझाएगा। इसे तभी रखें जब आप ये जानकारी पहचानते हों।"
+  },
+  "quarantineKeep": {
+    "message": "यह कॉपी रखें"
+  },
+  "quarantineDelete": {
+    "message": "हटाएं"
+  },
+  "quarantineChanged": {
+    "message": "यह कॉपी बदल गई है। रखने से पहले इसे फिर से जाँचें।"
+  },
+  "quarantineKept": {
+    "message": "कॉपी रखी गई"
+  },
+  "quarantineDeleted": {
+    "message": "कॉपी हटा दी गई"
+  },
+  "quarantineReviewInApp": {
+    "message": "Passyble में जाँचें"
+  },
+  "quarantineReview": {
+    "message": "जाँचें"
+  },
+  "quarantineGone": {
+    "message": "यह कॉपी अब जाँच की प्रतीक्षा में नहीं है।"
   }
 }

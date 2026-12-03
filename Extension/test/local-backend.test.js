@@ -265,3 +265,41 @@ test('checkMasterPassword: the WebAssembly\'s rule with the names, no vault or a
   const old = new LocalBackend({ wasm: async () => ({ BrowserAgent }), store: memoryVaultStore(), session: keySession(sessionArea()), config: async () => ({ device_id: 'd' }) });
   await assert.rejects(old.checkMasterPassword('Longer Password 2026!'), (e) => e.code === 'not_supported');
 });
+
+test('quarantined copies: review, keep only the version shown, delete; each change is saved and heard', async () => {
+  const { backend, store, events } = make();
+  await backend.create('master pw 1');
+  const { id } = await backend.request('logins.save', { url: URL_, username: 'octo', password: 'hunter2-long' });
+  const login = backend._agent.vault.logins.find((l) => l.id === id);
+  Object.assign(login, { title: 'github.com (conflict)', quarantined: true, qv: 'v7' });
+  const shown = await backend.quarantine(id);
+  assert.equal(shown.quarantined, true);
+  assert.equal(shown.version, 'v7');
+  assert.equal(JSON.stringify(shown).includes('hunter2'), false, 'no secret');
+  const before = (await store.load()).file;
+  events.length = 0;
+  assert.deepEqual(await backend.keepQuarantined(id, 'v6'), { kept: false, changed: true });
+  assert.deepEqual((await store.load()).file, before, 'nothing kept, nothing saved');
+  assert.deepEqual(events, []);
+  assert.deepEqual(await backend.keepQuarantined(id, 'v7'), { kept: true, id, title: 'github.com' });
+  assert.ok(!new TextDecoder().decode((await store.load()).file).includes('quarantined'), 'saved as an ordinary login');
+  assert.deepEqual(events, [['vault_changed', {}]]);
+  assert.equal((await backend.quarantine(id)).quarantined, false);
+  await assert.rejects(backend.deleteQuarantined(id), (e) => e.code === 'not_found', 'only a copy is deleted here');
+
+  Object.assign(login, { quarantined: true, qv: 'v8' });
+  events.length = 0;
+  assert.deepEqual(await backend.deleteQuarantined(id), { deleted: true });
+  assert.deepEqual(events, [['vault_changed', {}]]);
+  await backend.lock();
+  await assert.rejects(backend.quarantine(id), (e) => e.code === 'locked');
+});
+
+test('quarantined copies: a browser vault build without the review answers not_supported', async () => {
+  const { backend } = make();
+  await backend.create('master pw 1');
+  const real = backend._agent.quarantine;
+  backend._agent.quarantine = undefined;
+  await assert.rejects(backend.quarantine('x'), (e) => e.code === 'not_supported');
+  backend._agent.quarantine = real;
+});

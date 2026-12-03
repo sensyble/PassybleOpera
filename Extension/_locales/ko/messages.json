@@ -3544,5 +3544,35 @@
   },
   "clipNoteFull": {
     "message": "이 메모는 가득 찼어요. 선택한 텍스트를 새 메모로 저장하세요."
+  },
+  "quarantineUnverified": {
+    "message": "확인되지 않은 사본"
+  },
+  "quarantineBody": {
+    "message": "이 사본은 이전 보관함 키를 아직 쓰던 기기에서 왔어요. 사본을 유지하기 전까지 Passyble은 이를 채우거나 어디에도 제안하지 않아요. 이 정보를 알아볼 수 있을 때만 유지하세요."
+  },
+  "quarantineKeep": {
+    "message": "이 사본 유지"
+  },
+  "quarantineDelete": {
+    "message": "삭제"
+  },
+  "quarantineChanged": {
+    "message": "이 사본이 바뀌었어요. 유지하기 전에 다시 확인하세요."
+  },
+  "quarantineKept": {
+    "message": "사본을 유지했어요"
+  },
+  "quarantineDeleted": {
+    "message": "사본을 삭제했어요"
+  },
+  "quarantineReviewInApp": {
+    "message": "Passyble에서 검토"
+  },
+  "quarantineReview": {
+    "message": "검토"
+  },
+  "quarantineGone": {
+    "message": "이 사본은 더 이상 검토를 기다리지 않아요."
   }
 }

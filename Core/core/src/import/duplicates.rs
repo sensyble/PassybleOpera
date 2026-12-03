@@ -35,7 +35,8 @@ fn members(items: &[Item]) -> Vec<Member<'_>> {
 /// Groups of logins that look like the same account. No secrets.
 #[cfg_attr(feature = "uniffi", uniffi::export)]
 pub fn find_duplicates(vault: Arc<Vault>) -> Vec<DuplicateGroup> {
-    duplicate_groups(&vault.items())
+    // Quarantined copies are never merged into anything (`Vault::is_quarantined`).
+    duplicate_groups(&vault.usable_items())
 }
 
 pub(crate) fn duplicate_groups(items: &[Item]) -> Vec<DuplicateGroup> {
@@ -133,6 +134,7 @@ pub fn merge_items(
         }
         let item = vault
             .get(id.clone())
+            .filter(|_| !vault.is_quarantined(id.clone()))
             .ok_or_else(|| PassError::NotFound(tr!("vault.no_item")))?;
         items.push(item);
     }

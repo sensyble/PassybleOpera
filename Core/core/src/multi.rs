@@ -321,7 +321,7 @@ impl SearchIndex {
             .entries
             .iter()
             .enumerate()
-            .filter(|(_, e)| e.summary.kind == ItemKind::Login)
+            .filter(|(_, e)| e.summary.kind == ItemKind::Login && !e.summary.quarantined)
             .filter_map(|(i, e)| {
                 let q = score(e);
                 (q > MatchQuality::None).then_some((q, i))
@@ -380,9 +380,11 @@ impl KeptMatcher {
     /// Reads the kept list (as [`crate::summaries_for_url`] takes it).
     #[cfg_attr(feature = "uniffi", uniffi::constructor)]
     pub fn new(summaries: Vec<ItemSummary>) -> Arc<KeptMatcher> {
+        // Quarantined copies are never matched (`Vault::is_quarantined`).
         let entries = summaries
             .iter()
             .enumerate()
+            .filter(|(_, s)| !s.quarantined)
             .filter(|(_, s)| s.kind == ItemKind::Login || !s.passkeys.is_empty())
             .map(|(place, s)| KeptEntry {
                 place: place as u32,

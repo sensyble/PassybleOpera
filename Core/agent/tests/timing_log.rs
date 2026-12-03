@@ -45,6 +45,7 @@ fn failed_passkey_requests_log_their_error_code_and_nothing_else() {
             webdav: None,
             gdrive: None,
             kept_list: None,
+            old_key_dir: None,
         },
         Arc::new(QuietUi),
     );

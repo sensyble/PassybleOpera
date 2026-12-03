@@ -3739,5 +3739,35 @@
   },
   "clipNoteFull": {
     "message": "Esa nota está llena. Guarda la selección como nota nueva."
+  },
+  "quarantineUnverified": {
+    "message": "Copia sin verificar"
+  },
+  "quarantineBody": {
+    "message": "Esta copia viene de un dispositivo que aún usaba tu antigua clave de la bóveda. Passyble no la rellenará ni la ofrecerá en ningún sitio hasta que la conserves. Consérvala solo si reconoces estos datos."
+  },
+  "quarantineKeep": {
+    "message": "Conservar esta copia"
+  },
+  "quarantineDelete": {
+    "message": "Eliminar"
+  },
+  "quarantineChanged": {
+    "message": "Esta copia ha cambiado. Revísala de nuevo antes de conservarla."
+  },
+  "quarantineKept": {
+    "message": "Copia conservada"
+  },
+  "quarantineDeleted": {
+    "message": "Copia eliminada"
+  },
+  "quarantineReviewInApp": {
+    "message": "Revisar en Passyble"
+  },
+  "quarantineReview": {
+    "message": "Revisar"
+  },
+  "quarantineGone": {
+    "message": "Esta copia ya no está pendiente de revisión."
   }
 }

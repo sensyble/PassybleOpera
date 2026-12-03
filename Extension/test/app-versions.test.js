@@ -44,7 +44,7 @@ test('detect: Firefox by runtime.getBrowserInfo, whatever the user agent says', 
 });
 
 test('store pages: one per browser, Chrome for anything unknown', () => {
-  assert.equal(storeUrl(Platform.CHROME), 'https://chromewebstore.google.com/search/Passyble');
+  assert.equal(storeUrl(Platform.CHROME), 'https://chromewebstore.google.com/detail/ilhijdcecmibehaghbmfdleehhakkcgp');
   assert.equal(storeUrl(Platform.EDGE), 'https://microsoftedge.microsoft.com/addons/search/Passyble');
   assert.equal(storeUrl(Platform.FIREFOX), 'https://addons.mozilla.org/firefox/addon/passyble/');
   assert.equal(storeUrl(Platform.OPERA), 'https://addons.opera.com/en/search/?query=Passyble');

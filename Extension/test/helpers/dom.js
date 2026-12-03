@@ -10,7 +10,8 @@ export function makeDom(html, { url = 'https://example.com/login' } = {}) {
  * makes events untrusted (as browsers do), so this goes through jsdom's internal dispatch.
  */
 export async function dispatchTrusted(target, event) {
-  const { default: utils } = await import('jsdom/lib/jsdom/living/generated/utils.js');
+  // jsdom 31 keeps its generated IDL helpers here (before: lib/jsdom/living/generated/utils.js).
+  const { default: utils } = await import('jsdom/lib/generated/idl/utils.js');
   const impl = utils.implForWrapper(event);
   impl.isTrusted = true;
   return utils.implForWrapper(target)._dispatch(impl);

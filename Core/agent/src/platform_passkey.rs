@@ -228,7 +228,7 @@ impl Agent {
             opened
                 .0
                 .iter()
-                .flat_map(|(_, v)| v.items())
+                .flat_map(|(_, v)| v.usable_items())
                 .filter(|item| !item.passkeys.is_empty())
                 .flat_map(|item| {
                     let title = item.title.clone();

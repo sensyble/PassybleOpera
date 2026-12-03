@@ -192,3 +192,11 @@ fn only_logins_and_only_web_pages() {
         assert_eq!(site_name(page), None, "{page}");
     }
 }
+
+#[test]
+fn quarantined_copies_are_never_similar() {
+    let mut copy = login("Amazon (conflict)", &["https://amazon.com"]);
+    copy.quarantined = true;
+    let logins = [copy, login("Amazon", &["https://amazon.com"])];
+    assert_eq!(titles("https://amazon.de/", &logins), ["Amazon"]);
+}

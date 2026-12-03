@@ -3,7 +3,7 @@
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultVaultStore } from '../src/background/local/vault-store.js';
-import { fakeStats } from './helpers/fake-wasm.js';
+import { fakeAgents, fakeStats } from './helpers/fake-wasm.js';
 
 globalThis.__passFakeWasm = true;
 const fetches = []; // every URL the background tried to fetch (all refused: offline)
@@ -283,6 +283,23 @@ test('secure notes in browser mode: listed by title, opened and copied by the va
   assert.equal((await send({ type: 'popup.note-get', id: 'no-such-note' }, page)).error.code, 'not_found');
   assert.equal(await send({ type: 'popup.note-get', id: note.id }, content), undefined);
   await settle();
+});
+
+test('unverified copies in browser mode: reviewed in the popup (keep the version shown, delete), extension pages only', async () => {
+  const agent = fakeAgents.findLast((a) => !a.freed && a.unlocked);
+  agent.vault.logins.push({ id: 'qcopy', title: 'Bank (conflict)', username: 'kim', password: 'not-shown', url: 'https://bank.example',
+    has_totp: false, has_passkey: false, quarantined: true, qv: 'q1' });
+  const shown = await ok({ type: 'popup.quarantine', id: 'qcopy' });
+  assert.deepEqual([shown.quarantined, shown.version, shown.title], [true, 'q1', 'Bank (conflict)']);
+  assert.ok(!JSON.stringify(shown).includes('not-shown'), 'no secret');
+  assert.equal(await send({ type: 'popup.quarantine', id: 'qcopy' }, content), undefined, 'not for a content script');
+  assert.equal((await send({ type: 'popup.quarantine-keep', id: 'qcopy', version: '' }, page)).error.code, 'invalid_params');
+  assert.deepEqual(await ok({ type: 'popup.quarantine-keep', id: 'qcopy', version: 'q0' }), { kept: false, changed: true });
+  assert.deepEqual(await ok({ type: 'popup.quarantine-keep', id: 'qcopy', version: 'q1' }), { kept: true, id: 'qcopy', title: 'Bank' });
+  assert.equal((await send({ type: 'popup.review-item', tabId: 1, id: 'qcopy' }, page)).error.code, 'not_supported', 'no app here');
+  Object.assign(agent.vault.logins.find((l) => l.id === 'qcopy'), { quarantined: true, qv: 'q2' });
+  assert.deepEqual(await ok({ type: 'popup.quarantine-delete', id: 'qcopy' }), { deleted: true });
+  assert.ok(!agent.vault.logins.some((l) => l.id === 'qcopy'));
 });
 
 test('a card fill from the page asks in the small window; only the yes there fills it', async () => {

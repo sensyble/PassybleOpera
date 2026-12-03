@@ -184,3 +184,107 @@ generator's passphrases use the same words from `src/shared/passphrase-words.js`
 Electronic Frontier Foundation, licensed under the
 [Creative Commons Attribution 3.0 United States License](https://creativecommons.org/licenses/by/3.0/us/)
 (CC BY 3.0 US). Changes: the dice numbers in front of each word were removed, leaving one word per line.
+
+## Rust crates in the browser vault (WebAssembly)
+
+The browser vault's WebAssembly (`src/wasm/`, built by `scripts/build-wasm.mjs`) is compiled from Passyble Core
+(`pass-core`, `pass-agent`, `pass-wasm`; AGPL-3.0-or-later) and about 160 crates from crates.io, pinned in
+`Core/Cargo.lock` (`cargo tree -p pass-wasm --target wasm32-unknown-unknown -e normal` lists them). Their full licence
+texts ship with the crates' sources; [Core's THIRD_PARTY_NOTICES.md](https://github.com/sensyble/PassybleCore/blob/main/THIRD_PARTY_NOTICES.md)
+describes the crypto, passkey and shared-vault crates in more detail. By licence:
+
+* MIT OR Apache-2.0 (most of them, among them `serde`, `serde_json`, `wasm-bindgen`, `js-sys`, `getrandom`, `url`,
+  `idna`, the RustCrypto crates such as `aes-gcm`, `chacha20poly1305`, `argon2`, `hkdf`, `hmac`, `sha2`, `p256`,
+  `ecdsa`, and `hpke`, `rand`, `zeroize`, `qrcode`, `psl`), and the variants that also allow 0BSD, BSD-2-Clause,
+  BSL-1.0, CC0-1.0 / MIT-0, Unlicense or Zlib.
+* MIT only: `generic-array`, `zip`, `slab`, `simd-adler32`, `zmij`.
+* BSD-3-Clause: `curve25519-dalek`, `ed25519-dalek`, `x25519-dalek`, `subtle` (notice below).
+* Unicode-3.0: the ICU4X crates `url` uses for international domain names (`icu_collections`, `icu_locale_core`,
+  `icu_normalizer`, `icu_normalizer_data`, `icu_properties`, `icu_properties_data`, `icu_provider`, `litemap`,
+  `potential_utf`, `tinystr`, `writeable`, `yoke`, `zerofrom`, `zerotrie`, `zerovec`), and with MIT OR Apache-2.0
+  `unicode-ident` and `unicode-normalization` (notice below).
+
+`psl` compiles in Mozilla's [Public Suffix List](https://publicsuffix.org) (Mozilla Public License 2.0, source at
+https://github.com/publicsuffix/list).
+
+The BSD-3-Clause crates ask for their notice in binary distributions:
+
+```
+Copyright (c) 2016-2024 isis agora lovecruft. All rights reserved.
+Copyright (c) 2016-2021 Henry de Valence. All rights reserved.
+Copyright (c) 2019-2021 DebugSteven. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+1. Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright
+notice, this list of conditions and the following disclaimer in the
+documentation and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS
+IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED
+TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A
+PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED
+TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
+Portions of curve25519-dalek were derived from Adam Langley's Go ed25519 implementation, Copyright (c) 2012 The Go
+Authors, under the same three-clause BSD terms (with "Google Inc." as the name in clause 3).
+
+The Unicode-3.0 crates:
+
+```
+UNICODE LICENSE V3
+
+COPYRIGHT AND PERMISSION NOTICE
+
+Copyright © 2020-2024 Unicode, Inc.
+
+NOTICE TO USER: Carefully read the following legal agreement. BY
+DOWNLOADING, INSTALLING, COPYING OR OTHERWISE USING DATA FILES, AND/OR
+SOFTWARE, YOU UNEQUIVOCALLY ACCEPT, AND AGREE TO BE BOUND BY, ALL OF THE
+TERMS AND CONDITIONS OF THIS AGREEMENT. IF YOU DO NOT AGREE, DO NOT
+DOWNLOAD, INSTALL, COPY, DISTRIBUTE OR USE THE DATA FILES OR SOFTWARE.
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of data files and any associated documentation (the "Data Files") or
+software and any associated documentation (the "Software") to deal in the
+Data Files or Software without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute, and/or sell
+copies of the Data Files or Software, and to permit persons to whom the
+Data Files or Software are furnished to do so, provided that either (a)
+this copyright and permission notice appear with all copies of the Data
+Files or Software, or (b) this copyright and permission notice appear in
+associated Documentation.
+
+THE DATA FILES AND SOFTWARE ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF
+THIRD PARTY RIGHTS.
+
+IN NO EVENT SHALL THE COPYRIGHT HOLDER OR HOLDERS INCLUDED IN THIS NOTICE
+BE LIABLE FOR ANY CLAIM, OR ANY SPECIAL INDIRECT OR CONSEQUENTIAL DAMAGES,
+OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS,
+WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
+ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THE DATA
+FILES OR SOFTWARE.
+
+Except as contained in this notice, the name of a copyright holder shall
+not be used in advertising or otherwise to promote the sale, use or other
+dealings in these Data Files or Software without prior written
+authorization of the copyright holder.
+```

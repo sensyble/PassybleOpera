@@ -505,6 +505,7 @@ pub fn merge_pair(
     let get = |id: &String| {
         vault
             .get(id.clone())
+            .filter(|_| !vault.is_quarantined(id.clone()))
             .ok_or_else(|| PassError::NotFound(tr!("vault.no_item")))
     };
     let (a, b) = (get(&a_id)?, get(&b_id)?);
@@ -622,7 +623,7 @@ fn username_score(x: &Item, y: &Item) -> Option<u32> {
 /// at most one suggestion, best pairs first.
 #[cfg_attr(feature = "uniffi", uniffi::export)]
 pub fn merge_suggestions(vault: Arc<Vault>) -> Vec<MergeSuggestion> {
-    suggestions(&vault.items())
+    suggestions(&vault.usable_items())
 }
 
 pub(crate) fn suggestions(items: &[Item]) -> Vec<MergeSuggestion> {
@@ -691,7 +692,7 @@ pub(crate) fn suggestions(items: &[Item]) -> Vec<MergeSuggestion> {
 /// The items "Merge with…" offers for item `id` (same kind, not itself), likeliest first.
 #[cfg_attr(feature = "uniffi", uniffi::export)]
 pub fn merge_candidates(vault: Arc<Vault>, id: String) -> Vec<MergeCandidate> {
-    candidates(&vault.items(), &id)
+    candidates(&vault.usable_items(), &id)
 }
 
 pub(crate) fn candidates(items: &[Item], id: &str) -> Vec<MergeCandidate> {

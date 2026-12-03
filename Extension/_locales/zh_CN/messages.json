@@ -3544,5 +3544,35 @@
   },
   "clipNoteFull": {
     "message": "该笔记已满。请将所选内容保存为新笔记。"
+  },
+  "quarantineUnverified": {
+    "message": "未验证的副本"
+  },
+  "quarantineBody": {
+    "message": "此副本来自仍在使用旧密码库密钥的设备。在你保留它之前，Passyble 不会填充它，也不会在任何地方提供它。只有当你认得这些信息时才保留它。"
+  },
+  "quarantineKeep": {
+    "message": "保留此副本"
+  },
+  "quarantineDelete": {
+    "message": "删除"
+  },
+  "quarantineChanged": {
+    "message": "此副本已更改。保留之前请再检查一遍。"
+  },
+  "quarantineKept": {
+    "message": "已保留副本"
+  },
+  "quarantineDeleted": {
+    "message": "已删除副本"
+  },
+  "quarantineReviewInApp": {
+    "message": "在 Passyble 中检查"
+  },
+  "quarantineReview": {
+    "message": "检查"
+  },
+  "quarantineGone": {
+    "message": "此副本已不再等待检查。"
   }
 }

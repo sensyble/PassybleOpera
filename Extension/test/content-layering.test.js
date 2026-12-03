@@ -127,7 +127,8 @@ test('menu and icon of a field in a modal dialog: inside the dialog, as popovers
   assert.equal(icon.parentNode, dlg(), 'icon host too');
   assert.equal(host.getAttribute('popover'), 'manual');
   assert.equal(host.style.getPropertyValue('z-index'), '2147483647', 'z-index kept for browsers without popovers');
-  assert.equal(host.style.getPropertyValue('inset') || host.style.getPropertyValue('right'), 'auto', 'UA popover inset undone');
+  // jsdom 31 keeps `inset` as the shorthand of top, right, bottom and left, as browsers do.
+  assert.deepEqual(['right', 'bottom'].map((side) => host.style.getPropertyValue(side)), ['auto', 'auto'], 'UA popover inset undone');
   assert.equal(topLayer.at(-1), host, 'menu is the topmost element of the top layer');
   assert.ok(topLayer.indexOf(dlg()) < topLayer.indexOf(icon), 'icon above the dialog');
   assert.equal(display(host), 'block');

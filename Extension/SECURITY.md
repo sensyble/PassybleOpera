@@ -3,8 +3,8 @@
 Passyble is a password manager made by Sensyble LLC (Sheridan, Wyoming, USA). We are grateful to everyone
 who helps keep its users safe, and we take every report seriously.
 
-This repository, [Passyble-Extension](https://github.com/sensyble/Passyble-Extension), holds the browser extension for Chrome, Edge and Brave. Firefox and Safari repackage the same source, so a bug here usually affects them too. The same policy covers every Passyble repository
-and service; it is also published at https://passyble.com/vulnerability-disclosure/.
+This repository, [PassybleExtension](https://github.com/sensyble/PassybleExtension), holds the browser extension for Chrome, Edge and Brave. Firefox and Safari repackage the same source, so a bug here usually affects them too. The same policy covers every Passyble repository
+and service; it is also published at https://www.passyble.com/vulnerability-disclosure/.
 
 ## Supported versions
 
@@ -22,7 +22,7 @@ backports to older versions, so please update (the version is in Settings, About
 Please report privately. Don't open a public issue, pull request or discussion, and don't post details
 anywhere public until a fix is out.
 
-**GitHub (preferred for anything in this repository):** on https://github.com/sensyble/Passyble-Extension, open the **Security** tab and
+**GitHub (preferred for anything in this repository):** on https://github.com/sensyble/PassybleExtension, open the **Security** tab and
 choose **Report a vulnerability** (GitHub private vulnerability reporting). Only the maintainers see the
 report, and we can work on the fix and the advisory with you there.
 
@@ -105,9 +105,9 @@ In scope:
 * **Passyble Server**, the self-hosted server software.
 * **Services Sensyble runs:** account.passyble.com, the website passyble.com (with its /dl/ download
   links), and the release files and update feed at github.com/sensyble/pass-releases.
-* **The repositories:** PassybleCore, Passyble-Windows, Passyble-macOS, PassybleLinux, Passyble-Android,
-  Passyble-iOS, Passyble-Extension, Passyble-Firefox, Passyble-Safari, Passyble-Server, PassybleLanding,
-  and the private PassybleAccount and PassybleAdmin, all under github.com/sensyble.
+* **The repositories:** PassybleCore, PassybleWindows, Passyble-macOS, PassybleLinux, Passyble-Android,
+  Passyble-iOS, PassybleExtension, PassybleFirefox, Passyble-Safari, PassybleServer, PassybleLanding,
+  all under github.com/sensyble (not all of them are public yet).
 
 Out of scope:
 

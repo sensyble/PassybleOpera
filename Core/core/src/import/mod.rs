@@ -492,7 +492,7 @@ impl ImportBatch {
     /// What [`ImportBatch::commit`] would do with the vault as it is now.
     pub fn preview(&self, vault: Arc<Vault>) -> ImportPreview {
         let plan = apply::plan(
-            &vault.items(),
+            &vault.usable_items(),
             &self.report.items,
             &HashMap::new(),
             crate::now_ms(),

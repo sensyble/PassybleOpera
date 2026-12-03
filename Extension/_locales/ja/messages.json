@@ -3544,5 +3544,35 @@
   },
   "clipNoteFull": {
     "message": "このメモはいっぱいです。選択したテキストを新しいメモとして保存してください。"
+  },
+  "quarantineUnverified": {
+    "message": "未確認のコピー"
+  },
+  "quarantineBody": {
+    "message": "このコピーは、古い保管庫キーをまだ使っていたデバイスから届きました。残すまで、Passyble はこれを入力したり、どこにも表示したりしません。この内容に覚えがある場合にのみ残してください。"
+  },
+  "quarantineKeep": {
+    "message": "このコピーを残す"
+  },
+  "quarantineDelete": {
+    "message": "削除"
+  },
+  "quarantineChanged": {
+    "message": "このコピーは変更されました。残す前にもう一度確認してください。"
+  },
+  "quarantineKept": {
+    "message": "コピーを残しました"
+  },
+  "quarantineDeleted": {
+    "message": "コピーを削除しました"
+  },
+  "quarantineReviewInApp": {
+    "message": "Passyble で確認"
+  },
+  "quarantineReview": {
+    "message": "確認"
+  },
+  "quarantineGone": {
+    "message": "このコピーはもう確認待ちではありません。"
   }
 }

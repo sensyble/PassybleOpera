@@ -23,6 +23,7 @@ import { mountVaultFilter, vaultName } from './vault-filter.js';
 import { mountTypeFilter } from './type-filter.js';
 import { mountFilterMenu } from './filter-menu.js';
 import { mountNoteViewer } from './note-viewer.js';
+import { isQuarantined, mountQuarantineReview, quarantineMarker } from './quarantine.js';
 import { mountVaultSwitch } from './vault-switch.js';
 
 applyI18n(document);
@@ -32,7 +33,7 @@ fillWordmark(document.getElementById('logo'));
 const $ = (id) => document.getElementById(id);
 
 $('main').addEventListener('scroll', () => $('main').classList.toggle('scrolled', $('main').scrollTop > 0), { passive: true });
-const views = ['loading', 'locked', 'offline', 'list', 'server', 'quick', 'edit', 'novault', 'ask', 'update', 'readonly', 'qa', 'note'];
+const views = ['loading', 'locked', 'offline', 'list', 'server', 'quick', 'edit', 'novault', 'ask', 'update', 'readonly', 'qa', 'note', 'review'];
 let currentView = 'loading';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const R = 6;
@@ -94,6 +95,8 @@ function show(view) {
   if (view !== 'qa' && view !== 'locked' && quick?.isOpen) quick.clear();
   // A note's text leaves the page as soon as its viewer does (an unlock asked before it opens shows no text).
   if (view !== 'note' && noteViewer?.isOpen) noteViewer.clear();
+  // An unverified copy's review is read again each time it opens (its version must be the one shown).
+  if (view !== 'review' && quarantineReview?.isOpen) quarantineReview.clear();
 }
 
 function setStatus(kind) {
@@ -733,6 +736,7 @@ function renderResults() {
 
 /** A login of another site: its secrets stay in the desktop app (copy, fill after a confirmation there). */
 function resultRow(item) {
+  if (isQuarantined(item)) return quarantineRow(item, { role: 'option' });
   const label = item.title || t('popupUntitledLogin');
   const rights = itemRights(item, vaults);
   const menuItems = () => [
@@ -803,6 +807,33 @@ async function fillCross(item) {
     window.close();
   } catch (err) {
     snack(friendlyError(err));
+  }
+}
+
+/**
+ * An unverified copy (a device on the old vault key wrote it): listed for review only, never filled or copied.
+ * The Passyble app reviews it in its window; the vault in this browser reviews it in the popup.
+ */
+function quarantineRow(item, attrs = {}) {
+  const inBrowser = !!state?.browser;
+  const title = t(inBrowser ? 'quarantineReview' : 'quarantineReviewInApp');
+  const review = inBrowser ? () => quarantineReview.open(item) : () => reviewInApp(item);
+  const sub = [item.username || t('commonNoUsername'), item.domain].filter(Boolean).join(' · ');
+  const li = row({ item, sub, main: { title, ariaLabel: title, onclick: review },
+    actions: [iconButton(inBrowser ? 'shieldAlert' : 'external', title, review)],
+    tag: [vaultTag(item)], attrs: { ...attrs, 'data-id': item.id } });
+  li.classList.add('quarantined');
+  li.querySelector('.title')?.append(quarantineMarker());
+  return li;
+}
+
+/** "Review in Passyble": the app shows the copy (pp.show_item; a search hit needs no page). */
+async function reviewInApp(item) {
+  try {
+    await send('popup.review-item', { tabId: tab?.id, id: item.id });
+    snack(t('commonOpenedInPassyble'));
+  } catch (err) {
+    snack(friendlyError(err, { context: 'edit' }));
   }
 }
 
@@ -1249,6 +1280,7 @@ async function runRoSearch(query) {
 }
 
 function readOnlyRow(item) {
+  if (isQuarantined(item)) return quarantineRow(item);
   const label = item.title || t('popupUntitledLogin');
   const actions = [
     iconButton('user', t('popupCopyUsername'), () => copyItem(item, 'username')),
@@ -1356,6 +1388,25 @@ const noteViewer = mountNoteViewer({
   copy,
 });
 $('note-back').addEventListener('click', () => noteViewer.close());
+
+const quarantineReview = mountQuarantineReview({
+  body: $('review-body'),
+  call: (type, payload = {}) => unlocking((inline) => send(type, { ...payload, ...inlineFlag(inline) })),
+  showView: () => show('review'),
+  onClose: () => {
+    if (readOnlyOpen) { show('readonly'); return; }
+    show('list');
+    $('search').focus();
+  },
+  onChanged: () => {
+    const q = $('search').value.trim();
+    if (q.length >= 2) runSearch(q);
+    const ro = $('ro-search')?.value.trim() || '';
+    if (readOnlyOpen && ro.length >= 2) runRoSearch(ro);
+  },
+  snack,
+});
+$('review-back').addEventListener('click', () => quarantineReview.close());
 
 let quickInMenu = false;
 
@@ -1977,6 +2028,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && currentView === 'quick') { e.preventDefault(); $('quick-back').click(); }
   if (e.key === 'Escape' && currentView === 'qa') { e.preventDefault(); quick.back(); }
   if (e.key === 'Escape' && currentView === 'note') { e.preventDefault(); noteViewer.close(); }
+  if (e.key === 'Escape' && currentView === 'review') { e.preventDefault(); quarantineReview.close(); }
   if (e.key === 'Escape' && currentView === 'readonly' && !$('ro-back').hidden) { e.preventDefault(); backToUpdate(); }
   if (e.key === 'Escape' && currentView === 'locked' && !$('unlock-cancel').hidden) { e.preventDefault(); cancelUnlock(); }
 });

@@ -4,7 +4,6 @@
 import { ext } from './api.js';
 
 export const ACCOUNT_DATA = Object.freeze(['authenticationInfo', 'personallyIdentifyingInfo']);
-export const SYNC_DATA = Object.freeze(['authenticationInfo', 'personallyIdentifyingInfo', 'financialAndPaymentInfo']);
 
 export function optionalDataCategories(api = ext) {
   try {

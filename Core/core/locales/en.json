@@ -189,6 +189,7 @@
   "vault.no_recovery_code": "this vault has no recovery code",
   "vault.different_vault": "remote file belongs to a different vault",
   "vault.different_key": "remote vault uses a different key",
+  "vault.quarantined_changed": "this copy from an old key changed since you looked at it: review it again",
   "vault.empty_password": "master password must not be empty",
   "vault.opens_with_account": "this vault opens with your Passyble password",
   "vault.linked_no_password": "this vault opens with your Passyble password, so it has no master password or vault recovery code of its own. Give it a separate password first",

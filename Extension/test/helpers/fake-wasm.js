@@ -184,6 +184,8 @@ const hex = (u8) => [...u8].map((b) => b.toString(16).padStart(2, '0')).join('')
 const ok = (result) => JSON.stringify({ result });
 const err = (code, message = code) => JSON.stringify({ error: { code, message } });
 let grantSeq = 0;
+/** Every BrowserAgent made, so a test can reach the vault the background holds. */
+export const fakeAgents = [];
 
 export class BrowserAgent {
   constructor(config) {
@@ -200,6 +202,7 @@ export class BrowserAgent {
     this.grants = new Set();
     this.freed = false;
     fakeStats.instances++;
+    fakeAgents.push(this);
   }
 
   free() { this.freed = true; }
@@ -309,6 +312,41 @@ export class BrowserAgent {
   }
 
   lock(completely) { this._lock(!!completely); return ok({ locked: true }); }
+
+  // A quarantined copy is a login with `quarantined: true` and its version in `qv`.
+  _copy(id) {
+    const l = this.vault.logins.find((x) => x.id === id);
+    return l?.quarantined ? l : null;
+  }
+
+  quarantine(id) {
+    if (!this.vault) return err('no_vault');
+    if (!this.unlocked) return err('locked');
+    const l = this._copy(id);
+    if (!l) return ok({ id, quarantined: false });
+    return ok({ id, quarantined: true, version: l.qv || 'v1', kind: 'login', title: l.title, username: l.username || '',
+      urls: l.url ? [l.url] : [] });
+  }
+
+  acceptQuarantined(id, version) {
+    if (!this.unlocked) return err('locked');
+    const l = this._copy(id);
+    if (!l) return err('not_found', 'no such copy');
+    if (version !== (l.qv || 'v1')) return ok({ kept: false, changed: true });
+    delete l.quarantined;
+    delete l.qv;
+    l.title = l.title.replace(/ \(conflict\)$/, '');
+    this._changed();
+    return ok({ kept: true, id, title: l.title });
+  }
+
+  deleteQuarantined(id) {
+    if (!this.unlocked) return err('locked');
+    if (!this._copy(id)) return err('not_found', 'no such copy');
+    this.vault.logins = this.vault.logins.filter((x) => x.id !== id);
+    this._changed();
+    return ok({ deleted: true });
+  }
 
   setOptions(json) {
     const o = JSON.parse(json);

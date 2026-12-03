@@ -153,6 +153,27 @@ impl BrowserAgent {
         secret_out(self.host.handle(&line))
     }
 
+    /// Quarantined copy `id` for the review banner: `{"result": {"id", "quarantined", "version",
+    /// "kind", "title", "username", "urls"}}`, no secret.
+    pub fn quarantine(&self, id: &str) -> String {
+        envelope(self.host.quarantine(id))
+    }
+
+    /// Keeps quarantined copy `id` as shown (`version` from `quarantine`): `{"result": {"kept":
+    /// true, "id", "title"}}`, or `{"result": {"kept": false, "changed": true}}`. Then store
+    /// `takeSave()`.
+    #[wasm_bindgen(js_name = acceptQuarantined)]
+    pub fn accept_quarantined(&self, id: &str, version: &str) -> String {
+        envelope(self.host.accept_quarantined(id, version))
+    }
+
+    /// Moves quarantined copy `id` to the trash: `{"result": {"deleted": true}}`. Then store
+    /// `takeSave()`.
+    #[wasm_bindgen(js_name = deleteQuarantined)]
+    pub fn delete_quarantined(&self, id: &str) -> String {
+        envelope(self.host.delete_quarantined(id))
+    }
+
     /// Runs the agent's timers: call at `nextTickMs()` and after each request.
     pub fn tick(&self) {
         self.host.tick();

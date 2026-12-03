@@ -237,7 +237,8 @@ pub fn otpauth_matches(
     let account = account.unwrap_or_default().to_lowercase();
     let mut found: Vec<(u32, bool, OtpauthMatch)> = Vec::new();
     for item in items {
-        if item.kind != ItemKind::Login {
+        // A quarantined copy is never matched nor suggested (`ItemSummary::quarantined`).
+        if item.kind != ItemKind::Login || item.quarantined {
             continue;
         }
         let username = item.username.trim().to_lowercase();

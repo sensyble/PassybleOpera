@@ -1,6 +1,6 @@
 {
   "name": "pass-extension",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "private": true,
   "license": "AGPL-3.0-or-later",
   "description": "Passyble browser extension (Manifest V3) for Chrome, Edge and Firefox",
@@ -18,6 +18,6 @@
     "wasm": "node scripts/build-wasm.mjs"
   },
   "devDependencies": {
-    "jsdom": "^25.0.1"
+    "jsdom": "^31.0.1"
   }
 }

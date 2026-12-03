@@ -118,6 +118,7 @@ fn similar(login: &ItemSummary, domain: &str, name: &str) -> Option<SimilarReaso
 /// reason first, then favorites, the most used (`rank`), then by title. `logins`: the logins to
 /// look at (other kinds are skipped); `known`: every site of the vault, for the lookalike check
 /// (a page of any of them is no lookalike). Logins whose site the page looks like are left out.
+/// Quarantined copies are skipped.
 pub fn similar_logins(
     page: &str,
     logins: &[ItemSummary],
@@ -131,7 +132,8 @@ pub fn similar_logins(
     let mut found: Vec<SimilarLogin> = logins
         .iter()
         .enumerate()
-        .filter(|(_, login)| login.kind == ItemKind::Login)
+        // A quarantined copy is never offered for a site (`Vault::is_quarantined`).
+        .filter(|(_, login)| login.kind == ItemKind::Login && !login.quarantined)
         .filter_map(|(index, login)| {
             let reason = similar(login, &domain, &name)?;
             let lookalike = check

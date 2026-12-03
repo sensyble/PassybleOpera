@@ -329,6 +329,39 @@ fn only_logins_match() {
 }
 
 #[test]
+fn a_quarantined_copy_is_never_matched() {
+    let quarantined = ItemSummary {
+        quarantined: true,
+        ..summary(
+            "copy",
+            ItemKind::Login,
+            "GitHub",
+            "alice",
+            &["github.com"],
+            false,
+        )
+    };
+    let found = matches(
+        Some("GitHub"),
+        Some("alice"),
+        vec![
+            quarantined.clone(),
+            summary(
+                "own",
+                ItemKind::Login,
+                "GitHub spare",
+                "",
+                &["github.com"],
+                false,
+            ),
+        ],
+    );
+    assert_eq!(ids(&found), ["own"]);
+    assert!(found[0].suggested);
+    assert!(matches(None, Some("alice"), vec![quarantined]).is_empty());
+}
+
+#[test]
 fn a_login_with_a_code_is_listed_but_never_suggested() {
     // The page can't steer the user into replacing a working code.
     let found = matches(

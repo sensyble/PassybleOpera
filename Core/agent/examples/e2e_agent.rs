@@ -64,6 +64,7 @@ fn main() {
             webdav: None,
             gdrive: None,
             kept_list: None,
+            old_key_dir: None,
         },
         ui,
     );

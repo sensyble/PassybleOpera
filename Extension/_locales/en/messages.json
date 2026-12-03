@@ -4586,5 +4586,45 @@
   "clipNoteFull": {
     "message": "That note is full. Save the selection as a new note.",
     "description": "Error: the chosen secure note has reached its size limit."
+  },
+  "quarantineUnverified": {
+    "message": "Unverified copy",
+    "description": "Marker on a list row and the title of the review banner: this login is a copy that came from a device still using the old vault key, so it is not trusted until the user keeps it."
+  },
+  "quarantineBody": {
+    "message": "This copy came from a device that still used your old vault key. Passyble won't fill it or offer it anywhere until you keep it. Keep it only if you recognise these details.",
+    "description": "Review banner text for an unverified copy. \"Keep\" is the button that accepts it (quarantineKeep)."
+  },
+  "quarantineKeep": {
+    "message": "Keep this copy",
+    "description": "Button: accept the unverified copy as an ordinary login."
+  },
+  "quarantineDelete": {
+    "message": "Delete",
+    "description": "Button: delete the unverified copy (moves it to the trash)."
+  },
+  "quarantineChanged": {
+    "message": "This copy changed. Check it again before keeping it.",
+    "description": "Notice when the unverified copy changed after it was shown: it is shown again and nothing was kept."
+  },
+  "quarantineKept": {
+    "message": "Copy kept",
+    "description": "Short notice after the unverified copy was kept."
+  },
+  "quarantineDeleted": {
+    "message": "Copy deleted",
+    "description": "Short notice after the unverified copy was deleted."
+  },
+  "quarantineReviewInApp": {
+    "message": "Review in Passyble",
+    "description": "Button on an unverified copy: open it in the Passyble desktop app to review it."
+  },
+  "quarantineReview": {
+    "message": "Review",
+    "description": "Button on an unverified copy: open its review in the popup (the vault in this browser)."
+  },
+  "quarantineGone": {
+    "message": "This copy is no longer waiting for review.",
+    "description": "Notice when the copy is no longer waiting for review (kept or deleted elsewhere)."
   }
 }

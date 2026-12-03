@@ -8,7 +8,9 @@ no GUI: the host supplies one through the `Ui` trait.
 
 * **Desktop app.** The app runs an `Agent` and serves it over a named pipe on Windows
   (`\\.\pipe\pass-agent-<user>`) or a 0600 Unix socket elsewhere (`ipc::Server`). The browser
-  extension reaches it through `pass-native-host`, the native messaging host.
+  extension reaches it through `pass-native-host`, the native messaging host. On macOS Safari's
+  sandboxed app extension connects instead to a second socket in the App Group container both apps
+  share (`ipc::Server::listen_app_group`).
 * **Browser extension.** Without the `native` feature the same request handlers build for
   `wasm32-unknown-unknown`. The extension's own vault (`pass-wasm`) runs them on an `AgentHost`:
   a `store::MemoryStore` for the vault files, a `clock::Clock`, and `Timers::Host`, where the host
@@ -42,7 +44,7 @@ roles are enforced.
 cargo test -p pass-agent
 ```
 
-The integration tests in `tests/` drive the agent through its JSON protocol. `tests/hosted.rs` runs
+The integration tests in `tests/` drive the agent through its JSON protocol. `tests/it/hosted.rs` runs
 the WebAssembly host setup natively and checks that it answers like the desktop agent, and
-`tests/harden.rs` checks process hardening on a real child process. `examples/e2e_agent.rs` is the
+`tests/it/harden.rs` checks process hardening on a real child process. `examples/e2e_agent.rs` is the
 agent the browser end-to-end tests talk to.

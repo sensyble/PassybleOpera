@@ -11,7 +11,7 @@ export const Platform = Object.freeze({
 
 /** Where each browser's "Update" goes; the server never sends an update URL. */
 export const STORE_URLS = Object.freeze({
-  [Platform.CHROME]: 'https://chromewebstore.google.com/search/Passyble',
+  [Platform.CHROME]: 'https://chromewebstore.google.com/detail/ilhijdcecmibehaghbmfdleehhakkcgp',
   [Platform.EDGE]: 'https://microsoftedge.microsoft.com/addons/search/Passyble',
   [Platform.FIREFOX]: 'https://addons.mozilla.org/firefox/addon/passyble/',
   [Platform.OPERA]: 'https://addons.opera.com/en/search/?query=Passyble',

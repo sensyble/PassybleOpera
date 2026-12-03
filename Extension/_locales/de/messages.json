@@ -3673,5 +3673,35 @@
   },
   "clipNoteFull": {
     "message": "Diese Notiz ist voll. Speichere die Auswahl als neue Notiz."
+  },
+  "quarantineUnverified": {
+    "message": "Ungeprüfte Kopie"
+  },
+  "quarantineBody": {
+    "message": "Diese Kopie stammt von einem Gerät, das noch deinen alten Tresorschlüssel verwendet hat. Passyble füllt sie nicht aus und bietet sie nirgends an, bis du sie behältst. Behalte sie nur, wenn du diese Angaben wiedererkennst."
+  },
+  "quarantineKeep": {
+    "message": "Diese Kopie behalten"
+  },
+  "quarantineDelete": {
+    "message": "Löschen"
+  },
+  "quarantineChanged": {
+    "message": "Diese Kopie hat sich geändert. Prüfe sie erneut, bevor du sie behältst."
+  },
+  "quarantineKept": {
+    "message": "Kopie behalten"
+  },
+  "quarantineDeleted": {
+    "message": "Kopie gelöscht"
+  },
+  "quarantineReviewInApp": {
+    "message": "In Passyble prüfen"
+  },
+  "quarantineReview": {
+    "message": "Prüfen"
+  },
+  "quarantineGone": {
+    "message": "Diese Kopie wartet nicht mehr auf eine Prüfung."
   }
 }

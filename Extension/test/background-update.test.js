@@ -196,8 +196,8 @@ test('update.apply: the browser has the update, so the extension reloads (no sto
 test('update.apply: no update in the store yet: the store page', async () => {
   runtime.requestUpdateCheck = async () => ({ status: 'no_update' });
   const res = await send({ type: 'update.apply' }, popupSender);
-  assert.deepEqual(res, { ok: true, result: { store: 'https://chromewebstore.google.com/search/Passyble' } });
-  assert.deepEqual(tabsCreated, ['https://chromewebstore.google.com/search/Passyble']);
+  assert.deepEqual(res, { ok: true, result: { store: 'https://chromewebstore.google.com/detail/ilhijdcecmibehaghbmfdleehhakkcgp' } });
+  assert.deepEqual(tabsCreated, ['https://chromewebstore.google.com/detail/ilhijdcecmibehaghbmfdleehhakkcgp']);
 });
 
 test('keyboard commands and the context menu fill nothing', async () => {

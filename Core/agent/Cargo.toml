@@ -4,6 +4,8 @@ description = "Headless desktop agent: unlocked session, auto-lock, IPC server f
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+autotests = false
 
 [features]
 default = ["native", "webdav", "gdrive", "import-qr", "icons"]
@@ -54,6 +56,17 @@ libc = "0.2"
 [[example]]
 name = "e2e_agent"
 required-features = ["native", "gdrive"]
+
+# The integration tests link into one binary (tests/it/main.rs, a module per area) instead of one
+# per file: `cargo test -p pass-agent --test it <module>::`.
+[[test]]
+name = "it"
+path = "tests/it/main.rs"
+
+# Its own process: pass_agent::timing reads the log path from the environment once.
+[[test]]
+name = "timing_log"
+path = "tests/timing_log.rs"
 
 [dev-dependencies]
 tempfile = "3"

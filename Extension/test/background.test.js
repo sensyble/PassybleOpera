@@ -957,6 +957,21 @@ test('popup.show-item and popup.edit-restore name the tab page', async () => {
   assert.deepEqual(lastCall('logins.restore'), { url: 'https://github.com/login', id: 'gh' });
 });
 
+test('popup.review-item: an unverified copy from the search opens in the app (app.show_item, with no page off the web); popup only', async () => {
+  agent = () => ({ shown: true });
+  await send({ type: 'popup.review-item', tabId: 1, id: 'bk2' }, popupSender);
+  assert.deepEqual(lastCall('app.show_item'), { url: 'https://github.com/login', id: 'bk2' });
+  await send({ type: 'popup.review-item', id: 'bk2' }, popupSender);
+  assert.deepEqual(lastCall('app.show_item'), { url: '', id: 'bk2' });
+  const before = calls.length;
+  assert.equal(await send({ type: 'popup.review-item', tabId: 1, id: 'bk2' }, contentSender('https://github.com/')), undefined);
+  for (const type of ['popup.quarantine', 'popup.quarantine-keep', 'popup.quarantine-delete']) {
+    const res = await send({ type, id: 'bk2', version: 'v1' }, popupSender);
+    assert.equal(res.error?.code, 'not_supported', `${type}: the app reviews copies`);
+  }
+  assert.equal(calls.length, before);
+});
+
 test('popup.show-teams: the Teams screen on a known section, else app.show_teams {}', async () => {
   agent = () => ({ shown: true });
   await send({ type: 'popup.show-teams', section: 'confirm' }, popupSender);
